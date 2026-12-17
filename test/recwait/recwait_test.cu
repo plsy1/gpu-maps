@@ -1,7 +1,12 @@
 // recwait_test: the record stream's wait-when-full mode on the C API and the
 // CUDA C device forms (checks T1-T5 of the plan's rules).
 //
-//   recwait_test CASE    (overflow | slow | stall | gone | partial | drop | ptx)
+//   recwait_test CASE    (overflow | slow | stall | gone | partial | drop | ptx | unpub)
+//
+// unpub (built with GPU_MAPS_RECWAIT_FAULT=2): one writer reserves a slot in
+// the first round and never publishes; the crosser's wait for it ends at the
+// bound (GONE), the rest of that round's records are counted as lost at exit,
+// and every other attempt is delivered or counted.
 //
 // ptx: as overflow, the producer a PTX kernel whose record output is the
 // emitter's text (gpu_maps_c_record_output_wait, the PTX hosts' path) with
@@ -261,8 +266,11 @@ int main(int argc, char **argv)
 	printf("overflow: written %lu, rounds %lu, enqueued %lu, consumed %lu, waits %lu, rings %lu, flushes %lu (launched %lu), drop gone %lu + host %lu, gone %lu, wait max %.3f s, exit %lu\n",
 	       W(2), W(8), W(9), W(10), W(4), W(5), W(6), W(14), W(3), W(11), W(12),
 	       W(13) / 1e9, W(15));
+	printf("lost unrung %lu, timeouts %lu\n", W(7), W(16));
 	printf("longest launch %.3f s\n", max_launch_s);
-	bool ok = attempts == total && delivered + drops == total && dups == 0 && bad == 0;
+	// unpub: the stalled writer's attempt is neither written nor dropped
+	const uint64_t stalled = mode == "unpub" ? 1 : 0;
+	bool ok = attempts == total && delivered + drops + stalled == total && dups == 0 && bad == 0;
 	if (mode == "overflow" || mode == "slow" || mode == "partial" || mode == "ptx")
 		ok = ok && missing == 0 && drops == 0 && W(2) > 0 && refused_h == 0;
 	if (mode == "slow")
@@ -271,6 +279,8 @@ int main(int argc, char **argv)
 		ok = ok && W(6) > 0 && missing_before_exit == 0;
 	if (mode == "drop")
 		ok = ok && drops > 0 && W(2) == 0;
+	if (mode == "unpub")
+		ok = ok && W(12) == 1 && W(16) >= 1 && W(7) > 0 && max_launch_s < 1.0 + 2.0;
 	if (mode == "gone" || mode == "stall")
 		ok = ok && W(12) == 1 && drops > 0 && max_launch_s < 1.0 + 2.0;
 	printf("%s\n", ok ? "PASS" : "FAIL");

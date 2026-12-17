@@ -11,11 +11,17 @@
 //   gpu_maps_recwait_flush(ctl): one thread; seals a non-empty round that no
 //     writer has crossed, rings it and reopens it after the host's answer.
 //
-// Memory order: a writer's record stores, then its release add on TAIL
-// (gpu); the crossing writer (or the flush) acquires TAIL, then rings with a
-// system-scope release store; the host acquires the doorbell before reading
-// the data, and clears it with a release store after; the crosser acquires
-// the clear, then stores TAIL 0 and releases HEAD 0 (the reopen).
+// Memory order: a writer reserves with an acquire add on HEAD, stores its
+// record, then its release add on TAIL (gpu); the crossing writer (or the
+// flush) acquires TAIL, then rings with a system-scope release store; the
+// host acquires the doorbell before reading the data, and clears it with a
+// release store after; the crosser acquires the clear, then stores TAIL 0 and
+// releases HEAD 0 (the reopen), which the next reservation acquires.
+//
+// Bounds: every wait ends (CUDA guarantees eventual progress only inside a
+// thread-block cluster). The crosser waits for the writers inside its round
+// at most the bound; a writer waits for the reopen at most twice the bound
+// without host progress (BEAT); either sets GONE at its bound (DC_TIMEOUTS).
 #include <cstdint>
 #ifndef __NVCC__
 #include <__clang_cuda_builtin_vars.h>
@@ -27,7 +33,7 @@
 #include "../gpu_recwait_layout.h"
 
 #ifndef GPU_MAPS_RECWAIT_FAULT
-#define GPU_MAPS_RECWAIT_FAULT 0 // tests: 1 = the crosser never rings
+#define GPU_MAPS_RECWAIT_FAULT 0 // tests: 1 = the crosser never rings; 2 = one writer never publishes
 #endif
 
 namespace recwait_impl
@@ -81,10 +87,13 @@ static __device__ __forceinline__ void st_rel_gpu(u64 a, u64 v)
 {
 	asm volatile("st.release.gpu.global.b64 [%0], %1;" ::"l"(a), "l"(v) : "memory");
 }
-static __device__ __forceinline__ u64 add_rlx_gpu(u64 a, u64 v)
+// HEAD's reservation: acquire, so a writer's stores into a reused round come
+// after the host's reads of it (the host's release clear, the crosser's
+// acquire of it, then its release of HEAD 0 that this add reads from)
+static __device__ __forceinline__ u64 add_acq_gpu(u64 a, u64 v)
 {
 	u64 o;
-	asm volatile("atom.relaxed.gpu.global.add.u64 %0, [%1], %2;" : "=l"(o) : "l"(a), "l"(v) : "memory");
+	asm volatile("atom.acquire.gpu.global.add.u64 %0, [%1], %2;" : "=l"(o) : "l"(a), "l"(v) : "memory");
 	return o;
 }
 static __device__ __forceinline__ void red_rel_gpu(u64 a, u64 v)
@@ -126,16 +135,31 @@ static __device__ __forceinline__ void pause(unsigned ns)
 // crossing writer or the flush), n > 0 bytes in the round; then the
 // reopen. false: GONE (seen, or set here at the bound), the round stays
 // sealed.
+static __device__ __forceinline__ bool give_up(u64 c, u64 bell)
+{
+	st_rlx_sys(bell + B_GONE, 1);
+	red_rlx(c + dc_offset(DC_TIMEOUTS), 1);
+	return false;
+}
 static __device__ __forceinline__ bool ring_round(u64 c, u64 bell, u64 n)
 {
-	while (ld_acq_gpu(c + C_TAIL) != n) // writers inside: never wait long
+	const u64 bound = ld_c(c + C_WAIT_NS);
+	// the writers inside the round: short, but bounded (a writer that does
+	// not progress leaves its round unrung: GONE, the round counted at exit)
+	u64 t0 = now();
+	while (ld_acq_gpu(c + C_TAIL) != n) {
+		if (ld_rlx_sys(bell + B_GONE) != 0)
+			return false;
+		if (now() - t0 > bound)
+			return give_up(c, bell);
 		pause(32);
+	}
 #if GPU_MAPS_RECWAIT_FAULT != 1
 	st_rel_sys(bell + B_DOORBELL, n);
 #endif
 	red_rlx(c + dc_offset(DC_RINGS), 1);
-	const u64 bound = ld_c(c + C_WAIT_NS);
-	u64 t0 = now(), beat = ld_rlx_sys(bell + B_BEAT);
+	t0 = now();
+	u64 beat = ld_rlx_sys(bell + B_BEAT);
 	while (ld_acq_sys(bell + B_DOORBELL) != 0 ||
 	       GPU_MAPS_RECWAIT_FAULT == 1) {
 		if (ld_rlx_sys(bell + B_GONE) != 0)
@@ -174,8 +198,15 @@ extern "C" __device__ __noinline__ u64 __gpu_maps_recwait_put(u64 ctl, u64 words
 	const u64 slot = ld_c(c + C_SLOT);
 	bool waited = false;
 	for (;;) {
-		const u64 cur = add_rlx_gpu(c + C_HEAD, slot);
+		const u64 cur = add_acq_gpu(c + C_HEAD, slot);
 		if (cur + slot <= round) {
+#if GPU_MAPS_RECWAIT_FAULT == 2
+			// tests: the first writer of the second slot of the first
+			// round never publishes (a writer that does not progress)
+			if (cur == slot && !waited && ld_c(c + C_STALLED) == 0 &&
+			    cas_rlx_gpu(c + C_STALLED, 0, 1) == 0)
+				return (u64)gpu_maps_recwait::RET_OK;
+#endif
 			if (cur == 0)
 				st_rlx_sys(bell + B_DIRTY, 1);
 			const u64 s = data + cur;
@@ -197,9 +228,23 @@ extern "C" __device__ __noinline__ u64 __gpu_maps_recwait_put(u64 ctl, u64 words
 			}
 			continue;
 		}
-		// past the end: wait for the reopen
+		// past the end: wait for the reopen, at most twice the bound
+		// without the host's progress (the crosser's own waits come first)
+		const u64 bound = ld_c(c + C_WAIT_NS);
+		u64 t0 = now(), beat = ld_rlx_sys(bell + B_BEAT);
 		while (ld_c(c + C_HEAD) > round) {
-			if (ld_rlx_sys(bell + B_GONE) != 0) {
+			bool gone = ld_rlx_sys(bell + B_GONE) != 0;
+			if (!gone) {
+				const u64 b = ld_rlx_sys(bell + B_BEAT);
+				if (b != beat) {
+					beat = b;
+					t0 = now();
+				} else if (now() - t0 > 2 * bound) {
+					give_up(c, bell);
+					gone = true;
+				}
+			}
+			if (gone) {
 				red_rlx(c + dc_offset(DC_DROP_GONE), 1);
 				return (u64)gpu_maps_recwait::RET_EAGAIN;
 			}

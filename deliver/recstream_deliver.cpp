@@ -798,6 +798,7 @@ void refresh_counters(reg &r)
 	r.map->os_store(OS_WAITS, c[DC_WAITS]);
 	r.map->os_store(OS_RINGS, c[DC_RINGS]);
 	r.map->os_store(OS_FLUSHES, c[DC_FLUSHES]);
+	r.map->os_store(OS_TIMEOUTS, c[DC_TIMEOUTS]);
 }
 
 void set_gone(reg &r)
@@ -1049,6 +1050,15 @@ void wait_exit(state_t &s, reg &r, uint64_t deadline_ns)
 	if (!w.running.load() && w.th.joinable())
 		w.th.join();
 	refresh_counters(r);
+	// records written into a round GONE kept from being rung: neither
+	// enqueued nor dropped by the host (every writer is done at exit)
+	const uint64_t written = r.map->os_load(OS_WRITTEN),
+		       handled = r.map->os_load(OS_ENQUEUED) +
+				 r.map->os_load(OS_HOST_DROP_GONE);
+	r.map->os_store(OS_LOST_UNRUNG, written > handled ? written - handled : 0);
+	if (written > handled)
+		GPU_MAPS_WARN("GPU record stream: {} overflow records written into a round that was never rung (counted as lost)",
+			      written - handled);
 	r.map->os_store(OS_EXIT_DONE, 1);
 }
 

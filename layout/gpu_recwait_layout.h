@@ -14,7 +14,13 @@
 // GPU work (the data is host memory), so a GPU full of waiting writers
 // cannot block it. GONE (sticky) makes every writer drop at once: set by the
 // host when its consumer makes no progress for the wait bound, by a crossing
-// writer that sees no progress (BEAT) for it, and at exit.
+// writer that sees no progress (BEAT) for it, and at exit. Every wait on the
+// GPU is bounded (CUDA guarantees eventual progress only inside a thread-block
+// cluster): the crosser's wait for the writers inside its round (the bound),
+// and a writer's wait for the reopen (twice the bound without BEAT); either
+// sets GONE at its bound. Records written into a round that GONE kept from
+// being rung are counted at exit (OS_LOST_UNRUNG): every attempt is delivered
+// or counted.
 //
 //   control block (device memory, CTL_BYTES): HEAD and TAIL on their own
 //     lines (device-scope atomics: in host memory they cost about 230x,
@@ -49,7 +55,8 @@ constexpr uint64_t C_DATA = 256; // device pointer of the data
 constexpr uint64_t C_BELL = 264; // device pointer of the bell
 constexpr uint64_t C_ROUND = 272; // ROUND bytes (a multiple of SLOT)
 constexpr uint64_t C_SLOT = 280; // SLOT bytes
-constexpr uint64_t C_WAIT_NS = 288; // a crossing writer's bound
+constexpr uint64_t C_WAIT_NS = 288; // the bound of every wait on the GPU
+constexpr uint64_t C_STALLED = 296; // tests only (GPU_MAPS_RECWAIT_FAULT 2): 0 at open
 // device counters (red.add; the host reads the line)
 constexpr uint64_t C_CTR = 384;
 enum : uint32_t {
@@ -60,6 +67,7 @@ enum : uint32_t {
 	DC_WAITS = 4, // writes that waited at least once
 	DC_RINGS = 5, // rounds rung by a crossing writer or the flush kernel
 	DC_FLUSHES = 6, // partial rounds sealed by the flush kernel
+	DC_TIMEOUTS = 7, // GONE set by a GPU wait at its bound (writers or the reopen)
 	NUM_DC = 8
 };
 constexpr uint64_t CTL_BYTES = C_CTR + NUM_DC * 8;
@@ -110,6 +118,9 @@ enum : uint32_t {
 	OS_WAITS = 4,
 	OS_RINGS = 5,
 	OS_FLUSHES = 6,
+	// records written into a round that was never rung (GONE came first:
+	// a bound fired while the round was open); counted once, at exit
+	OS_LOST_UNRUNG = 7,
 	OS_ROUNDS = 8, // rounds the host drained
 	OS_ENQUEUED = 9, // records the host put in the overflow queue
 	OS_CONSUMED = 10, // records the consumer took from it
@@ -118,7 +129,8 @@ enum : uint32_t {
 	OS_WAIT_NS_MAX = 13, // the drainer's longest wait for queue room
 	OS_FLUSH_LAUNCHES = 14,
 	OS_EXIT_DONE = 15, // 1: the exit flush ran and the counts are final
-	NUM_OS = 16
+	OS_TIMEOUTS = 16, // copy of DC_TIMEOUTS
+	NUM_OS = 17
 };
 // The overflow queue: two rounds' slots.
 RECWAIT_HD constexpr uint64_t overflow_queue_entries(uint64_t round_bytes,

@@ -242,7 +242,8 @@ uint64_t area_view::drops_and_losses()
 		// the stream counted these as full; the overflow took them over
 		const uint64_t taken = os_load(OS_FROM_EMIT);
 		sum = sum > taken ? sum - taken : 0;
-		sum += os_load(OS_DROP_GONE) + os_load(OS_HOST_DROP_GONE);
+		sum += os_load(OS_DROP_GONE) + os_load(OS_HOST_DROP_GONE) +
+		       os_load(OS_LOST_UNRUNG);
 	}
 	return sum;
 }
