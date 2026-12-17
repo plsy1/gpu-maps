@@ -24,6 +24,11 @@ char *gpu_maps_c_record_output(uint64_t base, uint64_t packed, int fd, int n,
 			       int64_t size, int ptr_ok, const char *ptr,
 			       const char *ret, int *emitted);
 void gpu_maps_c_free(char *text);
+/* For probe code compiled by nvcc (device/gpu_maps.cuh): the geom argument of
+ * gpu_maps_dev::record_output for records of record_bytes on a stream with
+ * this packed info (what gpu_maps_c_stream_open hands back), or 0 when the
+ * stream refuses the size (not a multiple of 8, or past its value size). */
+uint64_t gpu_maps_c_record_geom(uint64_t packed, uint64_t record_bytes);
 /* The device functions record output calls, to put once before a patched
  * module's first function (needs sm_70 or later). */
 const char *gpu_maps_c_recstream_ptx(void);

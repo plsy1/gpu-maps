@@ -44,12 +44,16 @@
 // test commits it later from another kernel, as a writer stalled between W3
 // and W4 would (a kernel that never ends would hold the stream of every
 // kernel queued behind it).
-#include <__clang_cuda_builtin_vars.h>
 #include <cstdint>
+#ifndef __NVCC__
+// clang without CUDA's headers (the shipped PTX); nvcc (a host that compiles
+// its probes, device/gpu_maps.cuh) has these already
+#include <__clang_cuda_builtin_vars.h>
 #define __device__ __attribute__((device))
 #define __global__ __attribute__((global))
 #define __forceinline__ __inline__ __attribute__((always_inline))
 #define __noinline__ __attribute__((noinline))
+#endif
 #include "../gpu_recstream_layout.h"
 
 #ifndef BPFTIME_RECSTREAM_FAULT

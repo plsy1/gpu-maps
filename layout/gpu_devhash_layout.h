@@ -32,7 +32,7 @@
 
 #include <cstdint>
 
-#if defined(__CUDA__)
+#if defined(__CUDA__) || defined(__CUDACC__)
 #define DEVHASH_HD __attribute__((host)) __attribute__((device))
 #else
 #define DEVHASH_HD

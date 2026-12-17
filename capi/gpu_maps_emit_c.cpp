@@ -4,8 +4,20 @@
 #include "gpu_maps_emit.hpp"
 #include "recstream_ptx.h"
 #include "devhash_ptx.h"
+#include "gpu_recstream_layout.h"
 #include <cstdlib>
 #include <cstring>
+
+extern "C" uint64_t gpu_maps_c_record_geom(uint64_t packed,
+					  uint64_t record_bytes)
+{
+	using namespace bpftime_recstream;
+	const uint64_t e = info_entries(packed), s = info_value_size(packed);
+	if (e == 0 || record_bytes == 0 || record_bytes > s ||
+	    record_bytes % 8 != 0)
+		return 0;
+	return make_geom(e, s / 8, record_bytes / 8);
+}
 
 extern "C" char *gpu_maps_c_record_output(uint64_t base, uint64_t packed,
 					  int fd, int n, int64_t size,

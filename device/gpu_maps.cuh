@@ -1,0 +1,85 @@
+// gpu-maps device functions for hosts whose probe code is CUDA C, compiled by
+// nvcc (for example NVBit's inject functions). The same operations as the PTX
+// emitters (emit/gpu_maps_emit.cpp) with the same arithmetic; the record
+// stream's device functions come from layout/recstream/recstream.cu itself.
+// Build with --expt-relaxed-constexpr and -I<gpu-maps>/layout.
+//
+// The host side (capi/gpu_maps_c.h) gives the arguments:
+//   sum array (1531)        gpu_maps_c_array_open(.., per_thread 0, &base, &shards)
+//   per-thread array (1532) gpu_maps_c_array_open(.., per_thread 1, &base, ..)
+//   record stream (1534)    gpu_maps_c_stream_open(.., &base, &packed), then
+//                           geom = gpu_maps_c_record_geom(packed, record_bytes)
+#ifndef GPU_MAPS_DEVICE_CUH
+#define GPU_MAPS_DEVICE_CUH
+
+#include <stdint.h>
+#include "recstream/recstream.cu"
+
+namespace gpu_maps_dev
+{
+// The sum array's slot of key for the calling thread: shard (SM group, lane)
+// of the key's row, as sum_lookup; 0 for a key outside the map.
+__device__ __forceinline__ uint64_t sum_slot(uint64_t base, uint64_t value_size,
+					     uint64_t max_entries, uint64_t shards,
+					     uint32_t key)
+{
+	if (key >= max_entries)
+		return 0;
+	uint32_t smid, lane;
+	asm volatile("mov.u32 %0, %%smid;" : "=r"(smid));
+	asm volatile("mov.u32 %0, %%laneid;" : "=r"(lane));
+	const uint32_t shard = ((smid & (uint32_t)((shards >> 5) - 1)) << 5) | lane;
+	if (max_entries * shards <= (1ull << 32))
+		return base + (uint64_t)(key * (uint32_t)shards + shard) * value_size;
+	return base + ((uint64_t)key * shards + shard) * value_size;
+}
+
+// The per-thread array's slot of key for the calling thread (the thread's
+// number across the grid, as device_array_lookup); 0 for a thread or key
+// outside the map.
+__device__ __forceinline__ uint64_t array_slot(uint64_t base, uint64_t value_size,
+					       uint64_t max_entries, uint64_t threads,
+					       uint32_t key)
+{
+	const uint32_t in_block =
+		(threadIdx.z * blockDim.y + threadIdx.y) * blockDim.x + threadIdx.x;
+	const uint32_t size = blockDim.x * blockDim.y * blockDim.z;
+	const uint64_t block =
+		(uint64_t)(blockIdx.z * gridDim.y + blockIdx.y) * gridDim.x + blockIdx.x;
+	const uint64_t thread = block * size + in_block;
+	if (key >= max_entries || thread >= threads)
+		return 0;
+	return base + ((uint64_t)key * threads + thread) * value_size;
+}
+
+// Adds v to the 8-byte value at a slot (no result), as slot_add_u64.
+__device__ __forceinline__ void slot_add(uint64_t slot, uint64_t v)
+{
+	uint64_t g;
+	asm("cvta.to.global.u64 %0, %1;" : "=l"(g) : "l"(slot));
+	asm volatile("red.global.add.u64 [%0], %1;" ::"l"(g), "l"(v) : "memory");
+}
+
+// One record of the stream (rec: 8-aligned, the record's bytes as geom
+// says). 0 written; -28 no room (counted); -11 the stream is closed
+// (counted). The closed/full check is inline, as record_output's.
+__device__ __forceinline__ int64_t record_output(uint64_t base, uint64_t geom,
+						 const void *rec)
+{
+	using namespace bpftime_recstream;
+	const uint64_t g = recstream_impl::to_global(base);
+	const uint64_t w = recstream_impl::ld_relaxed(g + WORD_OFF);
+	const bool closed = (w & W_CLOSED) != 0;
+	if (closed || (w >> W_COUNT_SHIFT) >= geom_cap(geom)) {
+		uint32_t smid;
+		asm volatile("mov.u32 %0, %%smid;" : "=r"(smid));
+		recstream_impl::red_add(g + counter_offset(closed ? CTR_CLOSED : CTR_FULL, 0) +
+						(uint64_t)(smid & (CTR_SM_GROUPS - 1)) * CTR_LANES * 8,
+					1);
+		return closed ? RET_EAGAIN : RET_ENOSPC;
+	}
+	return (int64_t)__bpftime_recstream_emit(base, geom, (uint64_t)rec);
+}
+} // namespace gpu_maps_dev
+
+#endif

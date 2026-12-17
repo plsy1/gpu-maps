@@ -7,7 +7,8 @@ that data is combined on the GPU before it reaches the CPU.
 An instrumentation tool (the *host*) finds map operations in its probe code, asks gpu-maps for the
 PTX that performs each one, and splices that text into the patched kernel. gpu-maps owns the
 device layouts, the PTX, the device memory and the delivery of results to the CPU. Hosts so far:
-[bpftime](https://github.com/eunomia-bpf/bpftime) and [Neutrino](https://github.com/open-neutrino/neutrino).
+[bpftime](https://github.com/eunomia-bpf/bpftime), [Neutrino](https://github.com/open-neutrino/neutrino)
+and [NVBit](https://github.com/NVlabs/NVBit) (whose probes are CUDA C: `device/gpu_maps.cuh`).
 
 ## The maps
 
@@ -60,6 +61,19 @@ later).
 3. **Read results:** `gpu_maps_c_stream_poll` (record batches), `gpu_maps_c_array_values`,
    `gpu_maps_c_hash_entries`, and each map's status words (attempts, losses, deliveries).
 
+**Probes compiled by nvcc** (for example NVBit's inject functions) skip step 1: include
+`device/gpu_maps.cuh` (build with `--expt-relaxed-constexpr` and `-I layout`) and call
+`gpu_maps_dev::sum_slot`, `array_slot`, `slot_add` and `record_output` from the probe; the
+record stream's geometry argument comes from `gpu_maps_c_record_geom(packed, record_bytes)`.
+These forms use the same arithmetic as the emitters; `test/device_forms/check.py` compares
+the slot each thread gets from both.
+
+Two things a host must allow for: the layer calls the host interface (for example
+`at_exit`) from inside `gpu_maps_c_stream_open` and the array and hash opens, so a host that
+holds its own lock around an open needs that lock to be recursive; and the layer's own CUDA
+calls (delivery launches, copies, synchronizations) must not be counted or instrumented as
+the application's (`own_launch`, `own_sync_begin`/`own_sync_end`).
+
 See `capi/gpu_maps_c.h` and `host/gpu_maps_host.h` for the exact contracts. Some symbol and
 register names carry a `bpftime` prefix.
 
@@ -73,6 +87,13 @@ register names carry a `bpftime` prefix.
 | program_progress (Neutrino) | rope_norm, generation | 61.7-62.5% | 1.2-1.4% |
 | dmat (Neutrino) | rope_norm, generation | 32.0-32.2% | 2.0% |
 | block_sched (Neutrino), every record | mul_mat_vec_q, generation | 62.9-63.5% | 36.8% |
+| instr_count (NVBit) | rope_norm, generation | 63.1-63.2% | 53.2-53.4% |
+| instr_count (NVBit) | rope_norm, prefill | 96.4% | 75.1-75.4% |
+| mem_trace (NVBit) | rope_norm, generation | 10.0-10.3% | 9.2-9.9% |
+| mem_trace (NVBit) | rope_norm, prefill | 23.3-24.2% | 24.3-24.5% |
+
+On NVBit most of instr_count's cost is NVBit's own (with an empty instrumentation call:
+51.9-52.0% in generation, 73.8-73.9% in prefill; mem_trace: 4.0-4.1% and 10.2-11.1%).
 
 The output is the same as with the tool's own storage in every row.
 
