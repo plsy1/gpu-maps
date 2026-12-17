@@ -14,7 +14,7 @@ and [NVBit](https://github.com/NVlabs/NVBit) (whose probes are CUDA C: `device/g
 
 | Map | For | Device memory | To the CPU |
 |---|---|---|---|
-| Sum array | adds into keys 0..N-1 (counters, histograms) | keys x (SMs rounded up to a power of two) x 32 shards x 8 B; independent of threads | snapshot, shards summed |
+| Sum array | adds into keys 0..N-1 (counters, histograms) | keys x (SMs rounded up to a power of two) x 32 shards x 8 B; independent of threads; a key constant at patch time adds into its SM's first shard only (`sum_lookup`'s `key_constant`) | snapshot, shards summed |
 | Per-thread array | one slot per thread and key, kept across launches | keys x threads x value size | snapshot |
 | Device hash map | adds and inserts under arbitrary 32-bit keys | fixed rows (open addressing); the first 512 rows sharded like the sum array | snapshot into a CPU mirror |
 | Record stream | events that must reach the CPU one by one | one block for the whole GPU: E records (at most a byte cap), two buffers in turn | records moved in bulk by a delivery thread; losses counted, never silent |

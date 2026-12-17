@@ -53,10 +53,12 @@ bool sum_has_copy(const sum_map_desc &d)
 
 // a constant-fd lookup of a sum map with a device copy: the shard address
 // of the key, as the trampoline's sum_array_offset ((SM mod slots) x 32 +
-// lane), or NULL for a key out of range
+// lane), or NULL for a key out of range. With key_constant the lane part is
+// dropped (lane 0 of the SM group): a constant key's adds from one warp then
+// go to one address. Totals are unchanged (the host sums a row's shards).
 std::string sum_lookup(const sum_map_desc &d, long long fd, int n,
 		       const std::string &key_ptr, const std::string &ret,
-		       const std::string &fwd, int fwd_width)
+		       const std::string &fwd, int fwd_width, bool key_constant)
 {
 	std::ostringstream o;
 	const std::string N = std::to_string(n);
@@ -71,10 +73,11 @@ std::string sum_lookup(const sum_map_desc &d, long long fd, int n,
 	  << "\tmov.u32 \t%bpsm_s" << N << ", %smid;\n"
 	  << "\tand.b32 \t%bpsm_s" << N << ", %bpsm_s" << N << ", "
 	  << ((d.shards >> 5) - 1) << ";\n"
-	  << "\tshl.b32 \t%bpsm_s" << N << ", %bpsm_s" << N << ", 5;\n"
-	  << "\tmov.u32 \t%bpsm_l" << N << ", %laneid;\n"
-	  << "\tor.b32 \t%bpsm_s" << N << ", %bpsm_s" << N << ", %bpsm_l"
-	  << N << ";\n";
+	  << "\tshl.b32 \t%bpsm_s" << N << ", %bpsm_s" << N << ", 5;\n";
+	if (!key_constant)
+		o << "\tmov.u32 \t%bpsm_l" << N << ", %laneid;\n"
+		  << "\tor.b32 \t%bpsm_s" << N << ", %bpsm_s" << N
+		  << ", %bpsm_l" << N << ";\n";
 	if (d.max_entries * d.shards <= (1ull << 32)) {
 		// the index (key x shards + shard) fits in 32 bits
 		o << "\tmad.lo.u32 \t%bpsm_k" << N << ", %bpsm_k" << N << ", "

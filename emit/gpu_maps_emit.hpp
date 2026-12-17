@@ -68,9 +68,13 @@ std::string devhash_call(const char *fn, const std::string &tag,
 			 const std::string &ret);
 
 bool sum_has_copy(const sum_map_desc &d);
+// key_constant: the key is a patch-time constant; the shard is then the SM
+// group's lane-0 slot, so a warp's adds share one address (one counter per
+// key and SM group); otherwise (SM group x 32 + lane).
 std::string sum_lookup(const sum_map_desc &d, long long fd, int n,
 		       const std::string &key_ptr, const std::string &ret,
-		       const std::string &fwd, int fwd_width);
+		       const std::string &fwd, int fwd_width,
+		       bool key_constant = false);
 
 bool device_array_has_copy(const device_array_desc &d);
 std::string device_array_lookup(const device_array_desc &d, long long fd,
