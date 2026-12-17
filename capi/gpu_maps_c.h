@@ -29,6 +29,14 @@ void gpu_maps_c_free(char *text);
  * this packed info (what gpu_maps_c_stream_open hands back), or 0 when the
  * stream refuses the size (not a multiple of 8, or past its value size). */
 uint64_t gpu_maps_c_record_geom(uint64_t packed, uint64_t record_bytes);
+/* The same on a stream in wait-when-full mode (gpu_maps_c_stream_open_wait's
+ * ctl): a record the stream has no room for goes to the overflow channel;
+ * put gpu_maps_c_recwait_ptx() once before the module's first function too
+ * (after gpu_maps_c_recstream_ptx()) when an output was emitted. */
+char *gpu_maps_c_record_output_wait(uint64_t base, uint64_t packed, uint64_t ctl,
+				    int fd, int n, int64_t size, int ptr_ok,
+				    const char *ptr, const char *ret, int *emitted);
+const char *gpu_maps_c_recwait_ptx(void);
 /* The device functions record output calls, to put once before a patched
  * module's first function (needs sm_70 or later). */
 const char *gpu_maps_c_recstream_ptx(void);

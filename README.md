@@ -103,8 +103,12 @@ while the consumer falls behind.
   application's thread after its synchronizes and at exit; the device counters are read at
   exit. A host must run the layer's sync listener on the application's thread after each
   synchronize, and let calls under `own_sync_begin` through at once.
+- **PTX hosts:** `gpu_maps_c_record_output_wait` gives the record output's text for a stream in
+  the mode, and `gpu_maps_c_recwait_ptx()` the device function to put after
+  `gpu_maps_c_recstream_ptx()`.
 - **Tests:** `test/recwait/build_run.sh <build dir>`: 32x the stream's size through the
-  overflow with every record delivered once (contents checked), a consumer paused 0.5 s (writers
+  overflow with every record delivered once (contents checked; also with 36-word records, and
+  with the producer a PTX kernel built from the emitter's text), a consumer paused 0.5 s (writers
   wait, none lost), paused 2 s and never polling (dropped after the bound, counted, the
   application ends), a partial round delivered after a synchronize, the mode off (drops as
   before), and a control with the doorbell ring removed (caught).

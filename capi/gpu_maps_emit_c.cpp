@@ -3,6 +3,7 @@
 #include "gpu_maps_c.h"
 #include "gpu_maps_emit.hpp"
 #include "recstream_ptx.h"
+#include "recwait_ptx.h"
 #include "devhash_ptx.h"
 #include "gpu_recstream_layout.h"
 #include <cstdlib>
@@ -43,6 +44,33 @@ extern "C" char *gpu_maps_c_record_output(uint64_t base, uint64_t packed,
 extern "C" void gpu_maps_c_free(char *text)
 {
 	std::free(text);
+}
+
+extern "C" char *gpu_maps_c_record_output_wait(uint64_t base, uint64_t packed,
+					       uint64_t ctl, int fd, int n,
+					       int64_t size, int ptr_ok,
+					       const char *ptr, const char *ret,
+					       int *emitted)
+{
+	try {
+		bpftime_gpu_maps::rec_stream_desc d{ fd, base, packed, ctl };
+		bpftime_gpu_maps::record_outcome how;
+		const std::string t = bpftime_gpu_maps::record_output(
+			d, fd, n, (long long)size, ptr_ok != 0, ptr, ret, &how);
+		if (emitted)
+			*emitted = how == bpftime_gpu_maps::record_outcome::emitted;
+		char *out = (char *)std::malloc(t.size() + 1);
+		if (out)
+			std::memcpy(out, t.c_str(), t.size() + 1);
+		return out;
+	} catch (...) {
+		return nullptr;
+	}
+}
+
+extern "C" const char *gpu_maps_c_recwait_ptx(void)
+{
+	return RECWAIT_PTX;
 }
 
 extern "C" const char *gpu_maps_c_recstream_ptx(void)

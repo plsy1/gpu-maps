@@ -2,6 +2,7 @@
 // attach/nv_attach_impl/nv_thread_local_routing.cpp in step X1 of plan
 // gpu/extract-plan-20261214; the text they produce is unchanged.
 #include "gpu_maps_emit.hpp"
+#include "gpu_recwait_layout.h"
 #include "gpu_devhash_layout.h"
 #include "gpu_recstream_layout.h"
 #include <sstream>
@@ -372,6 +373,66 @@ std::string record_output(const rec_stream_desc &d, long long fd, int n,
 			      counter_offset(CTR_FULL, 0) + 7 * CTR_LANES * 8,
 		      "the SM group's word: the row's start + group x 32 slots");
 	const std::string N = std::to_string(n);
+	if (d.wait_ctl != 0) {
+		// wait-when-full mode: the same hint; closed counted as above;
+		// full at the hint, or emit's -ENOSPC, goes to the overflow
+		// channel (__gpu_maps_recwait_put of recwait_ptx.h), which waits
+		// for the host instead of dropping
+		const std::string p = "%" + tag + "_p", q = "%" + tag + "_q",
+				  w = "%" + tag + "_s";
+		const std::string words = std::to_string((uint64_t)size / 8);
+		const std::string ctl = imm64(d.wait_ctl);
+		std::ostringstream o;
+		o << head << "emit, wait when full (overflow channel)\n"
+		  << "\t{\n"
+		  << "\t.reg .pred \t" << p << "<3>;\n"
+		  << "\t.reg .b32 \t" << w << "<1>;\n"
+		  << "\t.reg .b64 \t" << q << "<5>;\n"
+		  << "\tmov.u64 \t" << q << "0, " << base << ";\n"
+		  << "\tcvta.to.global.u64 \t" << q << "0, " << q << "0;\n"
+		  << "\tld.relaxed.gpu.global.b64 \t" << q << "1, [" << q << "0+"
+		  << WORD_OFF << "];\n"
+		  << "\tand.b64 \t" << q << "2, " << q << "1, " << W_CLOSED << ";\n"
+		  << "\tsetp.ne.s64 \t" << p << "0, " << q << "2, 0;\n"
+		  << "\t@" << p << "0 bra \t$Lbprs_closed_" << N << ";\n"
+		  << "\tshr.u64 \t" << q << "2, " << q << "1, " << W_COUNT_SHIFT
+		  << ";\n"
+		  << "\tsetp.ge.u64 \t" << p << "1, " << q << "2, " << e << ";\n"
+		  << "\t@" << p << "1 bra \t$Lbprs_hint_" << N << ";\n"
+		  << devhash_call("__bpftime_recstream_emit", tag,
+				  { base, imm64(make_geom(e, s / 8, (uint64_t)size / 8)),
+				    ptr },
+				  ret)
+		  << "\tsetp.ne.s64 \t" << p << "2, " << ret << ", " << RET_ENOSPC
+		  << ";\n"
+		  << "\t@" << p << "2 bra \t$Lbprs_done_" << N << ";\n"
+		  << devhash_call("__gpu_maps_recwait_put", tag + "e",
+				  { ctl, words, ptr,
+				    std::to_string(gpu_maps_recwait::FROM_EMIT) },
+				  ret)
+		  << "\tbra.uni \t$Lbprs_done_" << N << ";\n"
+		  << "$Lbprs_hint_" << N << ":\n"
+		  << devhash_call("__gpu_maps_recwait_put", tag + "h",
+				  { ctl, words, ptr,
+				    std::to_string(gpu_maps_recwait::FROM_HINT) },
+				  ret)
+		  << "\tbra.uni \t$Lbprs_done_" << N << ";\n"
+		  << "$Lbprs_closed_" << N << ":\n"
+		  << "\tmov.u32 \t" << w << "0, %smid;\n"
+		  << "\tand.b32 \t" << w << "0, " << w << "0, " << (CTR_SM_GROUPS - 1)
+		  << ";\n"
+		  << "\tmul.wide.u32 \t" << q << "3, " << w << "0, " << CTR_LANES * 8
+		  << ";\n"
+		  << "\tadd.u64 \t" << q << "3, " << q << "3, "
+		  << counter_offset(CTR_CLOSED, 0) << ";\n"
+		  << "\tadd.u64 \t" << q << "3, " << q << "0, " << q << "3;\n"
+		  << "\tred.relaxed.gpu.global.add.u64 \t[" << q << "3], 1;\n"
+		  << "\tmov.u64 \t" << ret << ", " << RET_EAGAIN << ";\n"
+		  << "$Lbprs_done_" << N << ":\n"
+		  << "\t}\n";
+		*how = record_outcome::emitted;
+		return o.str();
+	}
 	const std::string p = "%" + tag + "_p", q = "%" + tag + "_q",
 			  w = "%" + tag + "_s";
 	std::ostringstream o;

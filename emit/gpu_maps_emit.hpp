@@ -52,6 +52,9 @@ struct rec_stream_desc {
 	uint64_t base; // this process's block (0: refused)
 	// pack_map_info(E, S, has_buffers) of gpu_recstream_layout.h
 	uint64_t packed;
+	// wait-when-full mode (gpu_recwait_layout.h): the overflow channel's
+	// control block; 0: the mode is off (the text as without the field)
+	uint64_t wait_ctl = 0;
 };
 
 // A PTX immediate of a 64-bit pattern (signed decimal).

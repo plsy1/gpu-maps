@@ -1,7 +1,11 @@
 // recwait_test: the record stream's wait-when-full mode on the C API and the
 // CUDA C device forms (checks T1-T5 of the plan's rules).
 //
-//   recwait_test CASE    (overflow | slow | stall | gone | partial | drop)
+//   recwait_test CASE    (overflow | slow | stall | gone | partial | drop | ptx)
+//
+// ptx: as overflow, the producer a PTX kernel whose record output is the
+// emitter's text (gpu_maps_c_record_output_wait, the PTX hosts' path) with
+// gpu_maps_c_recstream_ptx() and gpu_maps_c_recwait_ptx() before it.
 //
 // drop: the same producer on a stream opened without the mode
 // (gpu_maps_dev::record_output): records are dropped, counted.
@@ -115,6 +119,46 @@ static int take(void *, const gpu_maps_c_batch *b)
 
 static uint64_t W(uint32_t w) { return gpu_maps_c_stream_status(stream, GPU_MAPS_C_WAIT_STATUS + w); }
 
+// The ptx case's kernel: k(idbase, launch), one 4-word record per thread.
+static CUfunction ptx_kernel(uint64_t base, uint64_t packed, uint64_t ctl)
+{
+	int emitted = 0;
+	char *out = gpu_maps_c_record_output_wait(base, packed, ctl, 7, 1, 32, 1, "%rd2",
+						  "%rd3", &emitted);
+	if (!out || !emitted) {
+		printf("no record output text\n");
+		exit(2);
+	}
+	std::string ptx = std::string(".version 7.8\n.target sm_87\n.address_size 64\n") +
+			  gpu_maps_c_recstream_ptx() + "\n" + gpu_maps_c_recwait_ptx() +
+			  "\n.visible .entry k(.param .u64 idbase, .param .u64 launch)\n{\n"
+			  "\t.local .align 8 .b8 rec[32];\n"
+			  "\t.reg .b64 %rd<12>;\n\t.reg .b32 %r<6>;\n"
+			  "\tld.param.u64 %rd4, [idbase];\n\tld.param.u64 %rd5, [launch];\n"
+			  "\tmov.u32 %r1, %ctaid.x;\n\tmov.u32 %r2, %ntid.x;\n\tmov.u32 %r3, %tid.x;\n"
+			  "\tmad.lo.u32 %r4, %r1, %r2, %r3;\n\tcvt.u64.u32 %rd6, %r4;\n"
+			  "\tadd.u64 %rd6, %rd6, %rd4;\n\tnot.b64 %rd7, %rd6;\n"
+			  "\tst.local.u64 [rec], %rd6;\n\tst.local.u64 [rec+8], %rd5;\n"
+			  "\tst.local.u64 [rec+16], %rd7;\n"
+			  "\tmul.lo.u64 %rd8, %rd6, 0x9E3779B97F4A7C15U;\n" // wordk(id, 3)
+			  "\txor.b64 %rd8, %rd8, 0x0300000000000003U;\n"
+			  "\tst.local.u64 [rec+24], %rd8;\n"
+			  "\tmov.u64 %rd1, rec;\n\tcvta.local.u64 %rd2, %rd1;\n" +
+			  std::string(out) + "\tret;\n}\n";
+	gpu_maps_c_free(out);
+	CUmodule m;
+	CUfunction f;
+	char log[8192] = {};
+	CUjit_option o[] = { CU_JIT_ERROR_LOG_BUFFER, CU_JIT_ERROR_LOG_BUFFER_SIZE_BYTES };
+	void *v[] = { log, (void *)(uintptr_t)sizeof(log) };
+	if (cuModuleLoadDataEx(&m, ptx.c_str(), 2, o, v) != CUDA_SUCCESS ||
+	    cuModuleGetFunction(&f, m, "k") != CUDA_SUCCESS) {
+		printf("ptx does not load: %s\n", log);
+		exit(2);
+	}
+	return f;
+}
+
 int main(int argc, char **argv)
 {
 	const std::string mode = argc > 1 ? argv[1] : "overflow";
@@ -138,6 +182,7 @@ int main(int argc, char **argv)
 	}
 	slot_b = gpu_maps_c_stream_slot_bytes(stream);
 	const uint64_t geom = gpu_maps_c_record_geom(packed, nw * 8);
+	CUfunction kf = mode == "ptx" ? ptx_kernel(base, packed, ctl) : nullptr;
 	const uint64_t total = PER_LAUNCH * launches;
 	seen.assign(total, 0);
 	printf("case %s: E %lu, records %lu, ctl %lx\n", mode.c_str(),
@@ -170,7 +215,17 @@ int main(int argc, char **argv)
 	uint64_t id0 = 0;
 	for (int l = 0; l < launches; l++) {
 		auto t0 = std::chrono::steady_clock::now();
-		produce<<<BLOCKS, THREADS>>>(base, geom, ctl, l, id0, refused, nw);
+		if (kf) {
+			uint64_t a0 = id0, a1 = l;
+			void *args[] = { &a0, &a1 };
+			if (cuLaunchKernel(kf, BLOCKS, 1, 1, THREADS, 1, 1, 0, 0, args, nullptr) !=
+			    CUDA_SUCCESS) {
+				printf("launch failed\n");
+				return 2;
+			}
+		} else {
+			produce<<<BLOCKS, THREADS>>>(base, geom, ctl, l, id0, refused, nw);
+		}
 		app_sync();
 		const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
 		if (s > max_launch_s)
@@ -208,7 +263,7 @@ int main(int argc, char **argv)
 	       W(13) / 1e9, W(15));
 	printf("longest launch %.3f s\n", max_launch_s);
 	bool ok = attempts == total && delivered + drops == total && dups == 0 && bad == 0;
-	if (mode == "overflow" || mode == "slow" || mode == "partial")
+	if (mode == "overflow" || mode == "slow" || mode == "partial" || mode == "ptx")
 		ok = ok && missing == 0 && drops == 0 && W(2) > 0 && refused_h == 0;
 	if (mode == "slow")
 		ok = ok && W(4) > 0 && max_launch_s >= 0.3;

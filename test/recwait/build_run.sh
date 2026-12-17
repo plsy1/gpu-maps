@@ -9,7 +9,7 @@ F="-O2 -arch=sm_87 -std=c++17 --expt-relaxed-constexpr -I$R/device -I$R/layout -
 L="-L$B -lgpu_maps_stream_c -lgpu_maps_emit_c -Xlinker -rpath=$B -lcuda"
 nvcc $F "$H/recwait_test.cu" -o "$O/recwait_test" $L 2> "$O/build.log" || { tail -5 "$O/build.log"; exit 2; }
 nvcc $F -DGPU_MAPS_RECWAIT_FAULT=1 "$H/recwait_test.cu" -o "$O/recwait_test_fault1" $L 2>> "$O/build.log" || exit 2
-for c in ${*:-overflow slow stall gone partial drop control}; do
+for c in ${*:-overflow slow stall gone partial drop ptx control}; do
   if [ $c = control ]; then
     GPU_MAPS_RECWAIT_TEST_FAULT=1 timeout -k 5 120 "$O/recwait_test_fault1" overflow > "$O/$c.txt" 2>&1; rc=$?
     # the control must fail: the crosser never rings
