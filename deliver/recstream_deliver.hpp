@@ -165,6 +165,9 @@ inline enqueue_counts enqueue_slots(const uint8_t *slots, uint64_t n,
 // pack_map_info(E, S, has_buffers), 0 without a block.
 CUdeviceptr find_block(const uint64_t *area_words, uint64_t generation,
 		       uint64_t *packed);
+// Wait-when-full mode: the overflow channel's control block of the map
+// (0: none, the mode off, or refused); the argument the writer takes.
+CUdeviceptr find_wait_ctl(const uint64_t *area_words, uint64_t generation);
 // Makes this process's block of the map once (a context current) and
 // registers it for delivery; returns it (0: refused). Never throws. The
 // area must stay at this address for the process's life.

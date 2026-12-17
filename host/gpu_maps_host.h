@@ -43,7 +43,11 @@ struct gpu_maps_host {
 			  unsigned block_z, unsigned shared, void *stream,
 			  void **params, void **extra);
 	/* Brackets the layer's own synchronous CUDA calls, so the host does
-	 * not count them as the application's synchronizations. */
+	 * not count them as the application's synchronizations; per thread,
+	 * nested. The wait-when-full mode's drainer thread holds it for its
+	 * whole life: a host that intercepts CUDA calls must let every call
+	 * made under it through at once (application kernels may be waiting
+	 * for that thread). */
 	void (*own_sync_begin)(void *ctx);
 	void (*own_sync_end)(void *ctx);
 	/* The application's synchronizations so far, and a function the

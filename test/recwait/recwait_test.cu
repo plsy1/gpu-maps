@@ -1,0 +1,223 @@
+// recwait_test: the record stream's wait-when-full mode on the C API and the
+// CUDA C device forms (checks T1-T5 of the plan's rules).
+//
+//   recwait_test CASE    (overflow | slow | stall | gone | partial | drop)
+//
+// drop: the same producer on a stream opened without the mode
+// (gpu_maps_dev::record_output): records are dropped, counted.
+//
+// partial: as overflow, then 300 ms after the last synchronize every record
+// must have been delivered already, before the layer's exit (the round left
+// open by the last launch reaches the consumer through the flush that a
+// synchronize starts).
+//
+// A producer kernel of 2048 x 128 threads writes one 32-byte record per
+// thread (its unique id, the launch, the id's complement) into a stream of
+// E = 32,768 in wait mode (overflow rounds of 1 MiB, wait bound 1 s), four
+// launches. A consumer thread polls every 10 ms (slow: pauses 0.5 s after its
+// first batch, under the wait bound; stall: 2 s, over it; gone: never
+// polls). Prints the counts and PASS or FAIL.
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <thread>
+#include <vector>
+#include <unistd.h>
+#include <cuda.h>
+#include <cuda_runtime.h>
+#include "gpu_maps.cuh"
+#include "gpu_maps_host.h"
+#include "gpu_maps_c.h"
+
+#define CK(x)                                                                  \
+	do {                                                                   \
+		cudaError_t e_ = (x);                                          \
+		if (e_) {                                                      \
+			printf("%s: %s\n", #x, cudaGetErrorString(e_));        \
+			exit(2);                                               \
+		}                                                              \
+	} while (0)
+
+static const int BLOCKS = 2048, THREADS = 128;
+// RECWAIT_TEST_WORDS (default 4, up to 36 = mem_trace's record): word 0 the
+// id, word 1 the launch, every other word k a function of (id, k)
+#define MAXW 36
+__host__ __device__ inline uint64_t wordk(uint64_t id, uint64_t k)
+{
+	return k == 2 ? ~id : (id * 0x9e3779b97f4a7c15ull) ^ (k << 56) ^ k;
+}
+static const uint64_t PER_LAUNCH = (uint64_t)BLOCKS * THREADS;
+
+__global__ void produce(uint64_t base, uint64_t geom, uint64_t ctl, uint64_t launch,
+			uint64_t id0, unsigned long long *refused, int nw)
+{
+	const uint64_t id = id0 + (uint64_t)blockIdx.x * blockDim.x + threadIdx.x;
+	uint64_t rec[MAXW];
+	rec[0] = id;
+	rec[1] = launch;
+	for (int k = 2; k < nw; k++)
+		rec[k] = wordk(id, k);
+	const int64_t r = ctl ? gpu_maps_dev::record_output_wait(base, geom, ctl, rec) :
+				gpu_maps_dev::record_output(base, geom, rec);
+	if (r != 0)
+		atomicAdd(refused, 1ull);
+}
+
+// ---- the host interface
+static std::atomic<uint64_t> syncs{ 0 };
+static std::atomic<void (*)(void)> listener{ nullptr };
+static void (*exit_fn)(void) = nullptr;
+static void h_log(void *, int level, const char *file, int line, const char *text)
+{
+	if (level >= 3 || getenv("RECWAIT_TEST_VERBOSE"))
+		fprintf(stderr, "[gpu_maps %d] %s\n", level, text);
+}
+static uint64_t h_syncs(void *) { return syncs.load(); }
+static void h_listener(void *, void (*fn)(void)) { listener.store(fn); }
+static void h_at_exit(void *, void (*fn)(void)) { exit_fn = fn; }
+static void app_sync()
+{
+	CK(cudaDeviceSynchronize());
+	syncs.fetch_add(1);
+	if (auto fn = listener.load())
+		fn();
+}
+
+// ---- the consumer
+static gpu_maps_c_stream *stream;
+static std::vector<uint8_t> seen;
+static uint64_t delivered = 0, dups = 0, bad = 0, from_overflow = 0;
+static uint64_t slot_b;
+static int nw = 4;
+static int take(void *, const gpu_maps_c_batch *b)
+{
+	for (uint32_t i = 0; i < b->count; i++) {
+		const uint64_t *r = (const uint64_t *)((const char *)b->data + i * slot_b + 8);
+		bool okw = r[0] < seen.size() && b->rec_bytes == (uint32_t)nw * 8;
+		for (int k = 2; okw && k < nw; k++)
+			okw = r[k] == wordk(r[0], k);
+		if (!okw) {
+			bad++;
+			continue;
+		}
+		if (seen[r[0]])
+			dups++;
+		seen[r[0]] = 1;
+		delivered++;
+		if (b->flags & 2)
+			from_overflow++;
+	}
+	return 0;
+}
+
+static uint64_t W(uint32_t w) { return gpu_maps_c_stream_status(stream, GPU_MAPS_C_WAIT_STATUS + w); }
+
+int main(int argc, char **argv)
+{
+	const std::string mode = argc > 1 ? argv[1] : "overflow";
+	if (const char *v = getenv("RECWAIT_TEST_WORDS"))
+		nw = atoi(v) < 3 ? 3 : (atoi(v) > MAXW ? MAXW : atoi(v));
+	const int launches = 4;
+	CK(cudaFree(0));
+	static gpu_maps_host h = {};
+	h.log = h_log;
+	h.app_sync_count = h_syncs;
+	h.set_app_sync_listener = h_listener;
+	h.at_exit = h_at_exit;
+	gpu_maps_c_set_host(&h);
+	uint64_t base = 0, packed = 0, ctl = 0;
+	stream = mode == "drop" ?
+			 gpu_maps_c_stream_open(nw * 8, 0, 0, &base, &packed) :
+			 gpu_maps_c_stream_open_wait(nw * 8, 0, 0, 1 << 20, 1000, &base, &packed, &ctl);
+	if (!stream) {
+		printf("open failed\nFAIL\n");
+		return 1;
+	}
+	slot_b = gpu_maps_c_stream_slot_bytes(stream);
+	const uint64_t geom = gpu_maps_c_record_geom(packed, nw * 8);
+	const uint64_t total = PER_LAUNCH * launches;
+	seen.assign(total, 0);
+	printf("case %s: E %lu, records %lu, ctl %lx\n", mode.c_str(),
+	       gpu_maps_c_stream_entries(stream), total, ctl);
+
+	std::atomic<bool> stop{ false };
+	std::atomic<int> phase{ 0 };
+	std::thread consumer([&] {
+		bool paused = false;
+		while (!stop.load()) {
+			if (mode == "gone") {
+				usleep(10000);
+				continue;
+			}
+			const int64_t n = gpu_maps_c_stream_poll(stream, take, nullptr, 0);
+			if ((mode == "slow" || mode == "stall") && n > 0 && !paused) {
+				paused = true;
+				usleep(mode == "slow" ? 500000 : 2000000);
+			}
+			usleep(10000);
+		}
+	});
+
+	// device memory, read by a copy: the layer's own kernels may run at
+	// any time, and this board has no concurrent managed access
+	unsigned long long *refused, refused_h = 0;
+	CK(cudaMalloc(&refused, 8));
+	CK(cudaMemset(refused, 0, 8));
+	double max_launch_s = 0;
+	uint64_t id0 = 0;
+	for (int l = 0; l < launches; l++) {
+		auto t0 = std::chrono::steady_clock::now();
+		produce<<<BLOCKS, THREADS>>>(base, geom, ctl, l, id0, refused, nw);
+		app_sync();
+		const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+		if (s > max_launch_s)
+			max_launch_s = s;
+		id0 += PER_LAUNCH;
+	}
+	uint64_t missing_before_exit = 0;
+	if (mode == "partial") {
+		usleep(300000); // the flush after the last synchronize
+		while (gpu_maps_c_stream_poll(stream, take, nullptr, 0) > 0) {
+		}
+		for (uint64_t i = 0; i < total; i++)
+			missing_before_exit += !seen[i];
+		printf("before the exit: missing %lu\n", missing_before_exit);
+	}
+	// the end: the layer's exit (its flush and final counts), then the last poll
+	if (exit_fn)
+		exit_fn();
+	stop.store(true);
+	consumer.join();
+	while (gpu_maps_c_stream_poll(stream, take, nullptr, 0) > 0) {
+	}
+	CK(cudaMemcpy(&refused_h, refused, 8, cudaMemcpyDeviceToHost));
+	const uint64_t drops = gpu_maps_c_stream_status(stream, GPU_MAPS_C_DROPS);
+	const uint64_t attempts = gpu_maps_c_stream_status(stream, 4) + W(0);
+	uint64_t missing = 0;
+	for (uint64_t i = 0; i < total; i++)
+		missing += !seen[i];
+	printf("delivered %lu (overflow %lu), missing %lu, dups %lu, bad %lu, refused on the GPU %llu\n",
+	       delivered, from_overflow, missing, dups, bad, refused_h);
+	printf("attempts %lu (stream %lu + from hint %lu), drops %lu, from emit %lu\n", attempts,
+	       gpu_maps_c_stream_status(stream, 4), W(0), drops, W(1));
+	printf("overflow: written %lu, rounds %lu, enqueued %lu, consumed %lu, waits %lu, rings %lu, flushes %lu (launched %lu), drop gone %lu + host %lu, gone %lu, wait max %.3f s, exit %lu\n",
+	       W(2), W(8), W(9), W(10), W(4), W(5), W(6), W(14), W(3), W(11), W(12),
+	       W(13) / 1e9, W(15));
+	printf("longest launch %.3f s\n", max_launch_s);
+	bool ok = attempts == total && delivered + drops == total && dups == 0 && bad == 0;
+	if (mode == "overflow" || mode == "slow" || mode == "partial")
+		ok = ok && missing == 0 && drops == 0 && W(2) > 0 && refused_h == 0;
+	if (mode == "slow")
+		ok = ok && W(4) > 0 && max_launch_s >= 0.3;
+	if (mode == "partial")
+		ok = ok && W(6) > 0 && missing_before_exit == 0;
+	if (mode == "drop")
+		ok = ok && drops > 0 && W(2) == 0;
+	if (mode == "gone" || mode == "stall")
+		ok = ok && W(12) == 1 && drops > 0 && max_launch_s < 1.0 + 2.0;
+	printf("%s\n", ok ? "PASS" : "FAIL");
+	return ok ? 0 : 1;
+}

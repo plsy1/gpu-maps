@@ -84,6 +84,17 @@ struct gpu_maps_c_stream *gpu_maps_c_stream_open(uint64_t record_bytes,
 						 uint64_t max_mb,
 						 uint64_t *base,
 						 uint64_t *packed);
+/* The same with the wait-when-full mode (gpu_recwait_layout.h): a writer
+ * that finds the stream full writes into an overflow channel the host drains
+ * instead of dropping (it waits while the consumer falls behind, at most
+ * wait_ms without the consumer's progress: then every writer drops,
+ * counted). round_bytes: the overflow round (0: 4 MB); wait_ms (0: 1000).
+ * *ctl: the channel, the argument of gpu_maps_dev::record_output_wait.
+ * Batches from the overflow carry flag 2. */
+struct gpu_maps_c_stream *gpu_maps_c_stream_open_wait(
+	uint64_t record_bytes, uint64_t min_entries, uint64_t max_mb,
+	uint64_t round_bytes, uint64_t wait_ms, uint64_t *base,
+	uint64_t *packed, uint64_t *ctl);
 /* One walk of the queue by this process (the consumer claim is taken):
  * the records handed over, or -1. */
 int64_t gpu_maps_c_stream_poll(struct gpu_maps_c_stream *s,
@@ -119,6 +130,11 @@ uint64_t gpu_maps_c_hash_status(struct gpu_maps_c_hash *h, uint32_t w);
  * ENQUEUED 6, CONSUMED 7, EXIT_DELIVERY 24, ...), or GPU_MAPS_C_DROPS: every
  * drop and loss word summed. */
 #define GPU_MAPS_C_DROPS 0xffffffffu
+/* GPU_MAPS_C_WAIT_STATUS + w: the overflow's status word w
+ * (gpu_recwait_layout.h, OS_*: FROM_HINT 0, FROM_EMIT 1, WRITTEN 2,
+ * DROP_GONE 3, WAITS 4, ROUNDS 8, ENQUEUED 9, CONSUMED 10, HOST_DROP_GONE
+ * 11, GONE 12, EXIT_DONE 15) */
+#define GPU_MAPS_C_WAIT_STATUS 0x100u
 uint64_t gpu_maps_c_stream_status(struct gpu_maps_c_stream *s, uint32_t w);
 
 #ifdef __cplusplus

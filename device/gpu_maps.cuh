@@ -14,6 +14,7 @@
 
 #include <stdint.h>
 #include "recstream/recstream.cu"
+#include "recwait/recwait.cu"
 
 namespace gpu_maps_dev
 {
@@ -79,6 +80,35 @@ __device__ __forceinline__ int64_t record_output(uint64_t base, uint64_t geom,
 		return closed ? RET_EAGAIN : RET_ENOSPC;
 	}
 	return (int64_t)__bpftime_recstream_emit(base, geom, (uint64_t)rec);
+}
+// record_output on a stream in wait-when-full mode (ctl from
+// gpu_maps_c_stream_open_wait): a record the stream has no room for goes to
+// the overflow channel, which waits while the host falls behind instead of
+// dropping. 0 written; -11 dropped (the stream closed at exit, or the
+// overflow given up: its consumer stopped).
+__device__ __forceinline__ int64_t record_output_wait(uint64_t base, uint64_t geom,
+						      uint64_t ctl, const void *rec)
+{
+	using namespace bpftime_recstream;
+	const uint64_t g = recstream_impl::to_global(base);
+	const uint64_t w = recstream_impl::ld_relaxed(g + WORD_OFF);
+	const uint64_t words = geom_rec_words(geom);
+	if ((w & W_CLOSED) != 0) {
+		uint32_t smid;
+		asm volatile("mov.u32 %0, %%smid;" : "=r"(smid));
+		recstream_impl::red_add(g + counter_offset(CTR_CLOSED, 0) +
+						(uint64_t)(smid & (CTR_SM_GROUPS - 1)) * CTR_LANES * 8,
+					1);
+		return RET_EAGAIN;
+	}
+	if ((w >> W_COUNT_SHIFT) >= geom_cap(geom))
+		return (int64_t)recwait_impl::__gpu_maps_recwait_put(ctl, words, (uint64_t)rec,
+						       gpu_maps_recwait::FROM_HINT);
+	const int64_t r = (int64_t)__bpftime_recstream_emit(base, geom, (uint64_t)rec);
+	if (r == RET_ENOSPC)
+		return (int64_t)recwait_impl::__gpu_maps_recwait_put(ctl, words, (uint64_t)rec,
+						       gpu_maps_recwait::FROM_EMIT);
+	return r;
 }
 } // namespace gpu_maps_dev
 

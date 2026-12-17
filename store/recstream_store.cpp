@@ -153,41 +153,71 @@ int64_t area_view::poll_batches(uint64_t pid,
 	// callback must not poll.
 	static std::mutex consumers;
 	std::lock_guard<std::mutex> one_at_a_time(consumers);
-	const uint64_t prod =
-		__atomic_load_n(word(PH_PROD_POS), __ATOMIC_ACQUIRE);
-	uint64_t cons = __atomic_load_n(word(PH_CONS_POS), __ATOMIC_ACQUIRE);
 	if (max_records == 0)
 		max_records = UINT64_MAX;
 	uint64_t handed = 0;
-	while (cons < prod && handed < max_records) {
-		const uint64_t h0 = *(const uint64_t *)entry_at(cons);
-		uint64_t limit = prod - cons;
-		if (limit > max_records - handed)
-			limit = max_records - handed;
-		if (limit > qe - cons % qe)
-			limit = qe - cons % qe; // no batch wraps the end
-		uint64_t n = 1;
-		const uint64_t key = h0 & ~QH_INDEX_MASK; // epoch, LATE, words
-		while (n < limit &&
-		       (*(const uint64_t *)entry_at(cons + n) & ~QH_INDEX_MASK) ==
-			       key)
-			n++;
-		record_batch b{};
-		b.epoch = entry_epoch(h0);
-		b.first_idx = (uint32_t)entry_index(h0);
-		b.count = (uint32_t)n;
-		b.rec_bytes = (uint32_t)(entry_words(h0) * 8);
-		b.flags = entry_late(h0) ? RECORD_BATCH_LATE : 0;
-		b.data = entry_at(cons);
-		const int rc = fn(ctx, &b);
-		cons += n;
-		__atomic_store_n(word(PH_CONS_POS), cons, __ATOMIC_RELEASE);
-		status_add(SW_CONSUMED, n);
-		handed += n;
-		if (rc != 0)
-			break;
-	}
+	bool stop = false;
+	// one queue's walk: batches of consecutive entries of one epoch, one
+	// size and one LATE flag, not wrapping the queue's end
+	auto walk = [&](uint64_t prod_word, uint64_t cons_word, uint64_t n_entries,
+			uint8_t *(area_view::*at)(uint64_t), uint32_t extra_flags,
+			bool overflow) {
+		const uint64_t prod = __atomic_load_n(
+			overflow ? overflow_word(prod_word) : word(prod_word),
+			__ATOMIC_ACQUIRE);
+		uint64_t *cw = overflow ? overflow_word(cons_word) : word(cons_word);
+		uint64_t cons = __atomic_load_n(cw, __ATOMIC_ACQUIRE);
+		while (!stop && cons < prod && handed < max_records) {
+			const uint64_t h0 = *(const uint64_t *)(this->*at)(cons);
+			uint64_t limit = prod - cons;
+			if (limit > max_records - handed)
+				limit = max_records - handed;
+			if (limit > n_entries - cons % n_entries)
+				limit = n_entries - cons % n_entries;
+			uint64_t n = 1;
+			const uint64_t key = h0 & ~QH_INDEX_MASK; // epoch, LATE, words
+			while (n < limit &&
+			       (*(const uint64_t *)(this->*at)(cons + n) &
+				~QH_INDEX_MASK) == key)
+				n++;
+			record_batch b{};
+			b.epoch = entry_epoch(h0);
+			b.first_idx = (uint32_t)entry_index(h0);
+			b.count = (uint32_t)n;
+			b.rec_bytes = (uint32_t)(entry_words(h0) * 8);
+			b.flags = (entry_late(h0) ? RECORD_BATCH_LATE : 0) | extra_flags;
+			b.data = (this->*at)(cons);
+			const int rc = fn(ctx, &b);
+			cons += n;
+			__atomic_store_n(cw, cons, __ATOMIC_RELEASE);
+			if (overflow)
+				os_add(gpu_maps_recwait::OS_CONSUMED, n);
+			else
+				status_add(SW_CONSUMED, n);
+			handed += n;
+			if (rc != 0)
+				stop = true;
+		}
+	};
+	// the overflow queue first (wait mode): writers on the GPU may be
+	// waiting for its room
+	if (has_overflow())
+		walk(gpu_maps_recwait::OH_PROD_POS, gpu_maps_recwait::OH_CONS_POS,
+		     overflow_entries(), &area_view::overflow_entry_at,
+		     RECORD_BATCH_OVERFLOW, true);
+	walk(PH_PROD_POS, PH_CONS_POS, qe, &area_view::entry_at, 0, false);
 	return (int64_t)handed;
+}
+
+void area_view::format_overflow(uint64_t round_bytes, uint64_t wait_ns)
+{
+	using namespace gpu_maps_recwait;
+	w_[MH_WAIT_ROUND] = round_bytes;
+	w_[MH_WAIT_NS] = wait_ns;
+	*overflow_word(OH_MAGIC) = OH_MAGIC_VALUE;
+	*overflow_word(OH_ROUND) = round_bytes;
+	*overflow_word(OH_QE) = overflow_queue_entries(round_bytes, slot);
+	*overflow_word(OH_WAIT_NS) = wait_ns;
 }
 
 uint64_t area_view::drops_and_losses()
@@ -207,6 +237,13 @@ uint64_t area_view::drops_and_losses()
 	uint64_t sum = 0;
 	for (uint32_t w : ws)
 		sum += status_load(w);
+	if (has_overflow()) {
+		using namespace gpu_maps_recwait;
+		// the stream counted these as full; the overflow took them over
+		const uint64_t taken = os_load(OS_FROM_EMIT);
+		sum = sum > taken ? sum - taken : 0;
+		sum += os_load(OS_DROP_GONE) + os_load(OS_HOST_DROP_GONE);
+	}
 	return sum;
 }
 } // namespace bpftime_gpu_maps::recstream

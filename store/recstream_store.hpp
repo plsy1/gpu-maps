@@ -24,6 +24,7 @@
 // cons_pos after each callback. One consumer (a compare-and-swap of its
 // pid; a holder kill(pid, 0) reports gone is taken over).
 #include "gpu_recstream_layout.h"
+#include "gpu_recwait_layout.h"
 #include <cstdint>
 
 namespace bpftime_gpu_maps::recstream
@@ -39,6 +40,7 @@ struct record_batch {
 	const void *data;
 };
 constexpr uint32_t RECORD_BATCH_LATE = 1u;
+constexpr uint32_t RECORD_BATCH_OVERFLOW = 2u; // from the overflow queue (wait mode)
 using batch_fn = int (*)(void *ctx, const record_batch *batch);
 
 // Words of the two headers (u64 indices from the area's start).
@@ -52,6 +54,11 @@ constexpr uint64_t MH_LOWERED = 5; // the floor did not fit the byte cap
 // random per map: an agent's block cache keys on (area, generation), a new
 // map at an old area's address is another
 constexpr uint64_t MH_GENERATION = 6;
+// wait-when-full mode (gpu_recwait_layout.h): the overflow round's bytes (0:
+// the mode is off) and the wait bound; the overflow header and queue follow
+// the main area (shared_bytes(E, S))
+constexpr uint64_t MH_WAIT_ROUND = 7;
+constexpr uint64_t MH_WAIT_NS = 8;
 constexpr uint64_t MH_CONSUMER = LINE_WORDS; // the consumer's pid (0: none)
 // the per-record shim's last-seen counts (the claim's holder writes them)
 constexpr uint64_t MH_SHIM_DROPS_SEEN = LINE_WORDS + 1;
@@ -192,8 +199,63 @@ class area_view {
 	// Returns the records handed over, or -1 with errno EBUSY.
 	int64_t poll_batches(uint64_t pid, batch_fn fn, void *ctx,
 			     uint64_t max_records);
-	// The drop and loss words a reader watches, summed.
+	// The drop and loss words a reader watches, summed (wait mode: less the
+	// attempts the overflow took over, plus its own drops).
 	uint64_t drops_and_losses();
+
+	// ---- wait-when-full mode: the overflow queue (one producer, the
+	// drainer; one consumer, the poll above walks it after the main queue)
+	bool has_overflow() const
+	{
+		return w_[MH_WAIT_ROUND] != 0;
+	}
+	uint64_t wait_round() const
+	{
+		return w_[MH_WAIT_ROUND];
+	}
+	uint64_t wait_ns() const
+	{
+		return w_[MH_WAIT_NS];
+	}
+	uint64_t *overflow_word(uint64_t i)
+	{
+		return w_ + bpftime_recstream::shared_bytes(e, s) / 8 + i;
+	}
+	uint64_t overflow_entries()
+	{
+		return *overflow_word(gpu_maps_recwait::OH_QE);
+	}
+	uint8_t *overflow_entry_at(uint64_t pos)
+	{
+		return (uint8_t *)overflow_word(gpu_maps_recwait::OH_BYTES / 8) +
+		       (pos % overflow_entries()) * slot;
+	}
+	uint64_t os_load(uint32_t w)
+	{
+		return __atomic_load_n(overflow_word(gpu_maps_recwait::OH_STATUS + w),
+				       __ATOMIC_RELAXED);
+	}
+	void os_store(uint32_t w, uint64_t v)
+	{
+		__atomic_store_n(overflow_word(gpu_maps_recwait::OH_STATUS + w), v,
+				 __ATOMIC_RELAXED);
+	}
+	void os_add(uint32_t w, uint64_t d)
+	{
+		__atomic_fetch_add(overflow_word(gpu_maps_recwait::OH_STATUS + w), d,
+				   __ATOMIC_RELAXED);
+	}
+	void os_max(uint32_t w, uint64_t v)
+	{
+		uint64_t *p = overflow_word(gpu_maps_recwait::OH_STATUS + w);
+		uint64_t o = __atomic_load_n(p, __ATOMIC_RELAXED);
+		while (o < v && !__atomic_compare_exchange_n(p, &o, v, false,
+							     __ATOMIC_RELAXED,
+							     __ATOMIC_RELAXED)) {
+		}
+	}
+	// Formats the overflow header (the area's creator, once).
+	void format_overflow(uint64_t round_bytes, uint64_t wait_ns);
 };
 } // namespace bpftime_gpu_maps::recstream
 #endif

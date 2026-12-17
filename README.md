@@ -77,6 +77,38 @@ the application's (`own_launch`, `own_sync_begin`/`own_sync_end`).
 See `capi/gpu_maps_c.h` and `host/gpu_maps_host.h` for the exact contracts. Some symbol and
 register names carry a `bpftime` prefix.
 
+## Record stream: wait when full
+
+By default a full record stream drops (and counts) records, so the application never waits for
+its consumer. A stream opened with `gpu_maps_c_stream_open_wait` (and written with
+`gpu_maps_dev::record_output_wait`) loses none while its consumer keeps going: a record the
+stream has no room for goes to an **overflow channel** instead, and its writer waits there
+while the consumer falls behind.
+
+- **Why a second channel:** the stream frees room with its own kernels, and a kernel cannot
+  start while the application's blocks fill the GPU spinning (measured: a one-block kernel on
+  another stream, even at the highest priority, never ran while 2048 spinning blocks were
+  resident). The overflow is drained by a host thread with no GPU work at all.
+- **Protocol:** NVBit's channel's (`core/utils/channel.hpp`, BSD-3-Clause, NVIDIA): rounds in
+  mapped pinned host memory; one add on a head and one on a tail per record (both in device
+  memory: system-scope atomics on host memory cost about 230x); the writer that crosses a
+  round's end rings a doorbell and waits for the host, the others wait for the reopen.
+  `layout/gpu_recwait_layout.h`, `layout/recwait/recwait.cu`.
+- **Bounded:** if the consumer makes no progress for the wait bound (default 1 s), a sticky
+  "gone" word makes every writer drop at once (counted), so a stopped consumer never hangs the
+  application; the longest launch in the test was 1.02 s.
+- **The drainer makes no CUDA call while it runs:** under NVBit another thread's CUDA call (a
+  copy's issue, a kernel launch) waited 9.5-9.6 s for the running kernel, whose writers were
+  waiting for that thread. Partial rounds are flushed by a small kernel launched from the
+  application's thread after its synchronizes and at exit; the device counters are read at
+  exit. A host must run the layer's sync listener on the application's thread after each
+  synchronize, and let calls under `own_sync_begin` through at once.
+- **Tests:** `test/recwait/build_run.sh <build dir>`: 32x the stream's size through the
+  overflow with every record delivered once (contents checked), a consumer paused 0.5 s (writers
+  wait, none lost), paused 2 s and never polling (dropped after the bound, counted, the
+  application ends), a partial round delivered after a synchronize, the mode off (drops as
+  before), and a control with the doorbell ring removed (caught).
+
 ## Measured (Jetson Orin, llama.cpp; overhead in throughput against no tool)
 
 | Tool | Cell | The tool's own storage | gpu-maps |

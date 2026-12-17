@@ -24,9 +24,10 @@ struct gpu_maps_c_stream {
 	}
 };
 
-extern "C" struct gpu_maps_c_stream *
-gpu_maps_c_stream_open(uint64_t record_bytes, uint64_t min_entries,
-		       uint64_t max_mb, uint64_t *base, uint64_t *packed)
+static struct gpu_maps_c_stream *
+stream_open(uint64_t record_bytes, uint64_t min_entries, uint64_t max_mb,
+	    uint64_t round_bytes, uint64_t wait_ms, uint64_t *base,
+	    uint64_t *packed, uint64_t *ctl)
 {
 	try {
 		if (min_entries == 0)
@@ -40,7 +41,12 @@ gpu_maps_c_stream_open(uint64_t record_bytes, uint64_t min_entries,
 				       record_bytes);
 			return nullptr;
 		}
-		const uint64_t bytes = shared_bytes(g.e, g.s);
+		const bool wait = round_bytes != 0;
+		const uint64_t round =
+			wait ? gpu_maps_recwait::round_bytes_for(round_bytes, g.slot) : 0;
+		const uint64_t bytes =
+			shared_bytes(g.e, g.s) +
+			(wait ? gpu_maps_recwait::overflow_area_bytes(round, g.slot) : 0);
 		void *area = std::aligned_alloc(4096, (bytes + 4095) / 4096 * 4096);
 		if (!area)
 			return nullptr;
@@ -58,6 +64,11 @@ gpu_maps_c_stream_open(uint64_t record_bytes, uint64_t min_entries,
 		}
 		auto *st = new gpu_maps_c_stream{ area, g.e, g.s, g.slot, g.qe };
 		st->view().status_store(SW_GEOMETRY, geometry_word(g.e, g.s));
+		if (wait)
+			st->view().format_overflow(
+				round, (wait_ms ? wait_ms : gpu_maps_recwait::DEFAULT_WAIT_NS /
+								    1000000) *
+					       1000000ull);
 		GPU_MAPS_INFO(
 			"GPU record stream (host's own): record {} bytes, E={}{}, queue {} entries, {} bytes",
 			record_bytes, g.e,
@@ -72,10 +83,37 @@ gpu_maps_c_stream_open(uint64_t record_bytes, uint64_t min_entries,
 			*base = (uint64_t)block;
 		if (packed)
 			*packed = pk;
+		if (ctl) {
+			*ctl = wait ? (uint64_t)find_wait_ctl((const uint64_t *)area,
+							      w[MH_GENERATION]) :
+				      0;
+			if (wait && *ctl == 0)
+				return nullptr;
+		}
 		return st;
 	} catch (...) {
 		return nullptr;
 	}
+}
+
+extern "C" struct gpu_maps_c_stream *
+gpu_maps_c_stream_open(uint64_t record_bytes, uint64_t min_entries,
+		       uint64_t max_mb, uint64_t *base, uint64_t *packed)
+{
+	return stream_open(record_bytes, min_entries, max_mb, 0, 0, base,
+			   packed, nullptr);
+}
+
+extern "C" struct gpu_maps_c_stream *
+gpu_maps_c_stream_open_wait(uint64_t record_bytes, uint64_t min_entries,
+			    uint64_t max_mb, uint64_t round_bytes,
+			    uint64_t wait_ms, uint64_t *base, uint64_t *packed,
+			    uint64_t *ctl)
+{
+	if (round_bytes == 0)
+		round_bytes = gpu_maps_recwait::DEFAULT_ROUND_BYTES;
+	return stream_open(record_bytes, min_entries, max_mb, round_bytes,
+			   wait_ms, base, packed, ctl);
 }
 
 extern "C" void gpu_maps_c_set_host(const struct gpu_maps_host *host)
@@ -118,6 +156,13 @@ extern "C" uint64_t gpu_maps_c_stream_status(struct gpu_maps_c_stream *s,
 {
 	if (w == GPU_MAPS_C_DROPS)
 		return s->view().drops_and_losses();
+	if (w >= GPU_MAPS_C_WAIT_STATUS) {
+		area_view v = s->view();
+		if (!v.has_overflow() ||
+		    w - GPU_MAPS_C_WAIT_STATUS >= gpu_maps_recwait::NUM_OS)
+			return 0;
+		return v.os_load(w - GPU_MAPS_C_WAIT_STATUS);
+	}
 	(void)__atomic_load_n(s->view().area_words() + PH_STATUS + SW_DELIVERIES,
 			      __ATOMIC_ACQUIRE);
 	return s->view().status_load(w);
