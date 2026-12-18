@@ -113,6 +113,19 @@ while the consumer falls behind.
   application ends), a partial round delivered after a synchronize, the mode off (drops as
   before), and a control with the doorbell ring removed (caught).
 
+## Record stream: the scan's copy
+
+Every scanned delivery runs `bpftime_rec_scan` (`layout/recstream/recstream_reader.cu`). Each lane
+acquires its slot's commit word and checks it; then the warp copies the payload words of its
+valid slots together, neighbouring lanes on neighbouring words (a slot's word count reaches the
+other lanes by shuffle), stepping by the warp's own lane count (a partial warp has fewer than
+32). The copy sits between two `bar.warp.sync`s: the PTX ISA guarantees memory ordering among the
+threads taking part, so each lane's acquire comes before the other lanes' loads, and every copy
+before any lane's take. One thread copying its own slot word by word strode by the slot size on
+every word: 32-B records cost 2.4x 16-B ones per record. With the warp's copy the cost follows
+the bytes (Jetson Orin, scan GPU time per record: 16 B 2.25 -> 1.69 ns, 32 B 5.40 -> 2.85 ns,
+288 B 69 -> 12.5 ns).
+
 ## Measured (Jetson Orin, llama.cpp; overhead in throughput against no tool)
 
 | Tool | Cell | The tool's own storage | gpu-maps |
