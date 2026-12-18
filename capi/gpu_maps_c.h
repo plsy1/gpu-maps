@@ -73,6 +73,17 @@ const char *gpu_maps_c_devhash_ptx(void);
 /* ---- libgpu_maps_stream_c.so */
 struct gpu_maps_host;
 void gpu_maps_c_set_host(const struct gpu_maps_host *host);
+/* Pre-waits before an application call that would hold other threads' kernel
+ * launches until it returns (gpu/pw-20261218); the host calls one just before
+ * the original call. Synchronous copies: the stream the call runs on
+ * (CU_STREAM_LEGACY, or CU_STREAM_PER_THREAD for the per-thread forms); frees
+ * (cuMemFree, cuMemFreeHost): the context; an asynchronous copy to host memory:
+ * the copy's destination and stream (waits only when it is pageable). They do
+ * nothing while no record stream is open; counts: stream, context, async. */
+void gpu_maps_c_prewait_stream(void *stream);
+void gpu_maps_c_prewait_context(void);
+void gpu_maps_c_prewait_async_copy(const void *host_dst, void *stream);
+void gpu_maps_c_prewait_counts(uint64_t out[3]);
 struct gpu_maps_c_stream;
 struct gpu_maps_c_batch {
 	uint64_t epoch;

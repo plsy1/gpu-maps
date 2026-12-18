@@ -8,6 +8,7 @@
 #include "gpu_maps_log.hpp"
 #include "recstream_deliver.hpp"
 #include "model_deliver.hpp"
+#include <atomic>
 #include <cstdlib>
 #include <cstring>
 #include <random>
@@ -24,6 +25,10 @@ struct gpu_maps_c_stream {
 		return area_view(area, e, s, slot, qe);
 	}
 };
+
+// record streams opened in this process (none is ever closed): the pre-waits below
+// do nothing while it is zero
+static std::atomic<uint64_t> g_streams{ 0 };
 
 static struct gpu_maps_c_stream *
 stream_open(uint64_t record_bytes, uint64_t min_entries, uint64_t max_mb,
@@ -69,6 +74,7 @@ stream_open(uint64_t record_bytes, uint64_t min_entries, uint64_t max_mb,
 			w[MH_GENERATION] = ((uint64_t)rd() << 32 | rd()) | 1;
 		}
 		auto *st = new gpu_maps_c_stream{ area, g.e, g.s, g.slot, g.qe };
+		g_streams.fetch_add(1, std::memory_order_release);
 		st->view().status_store(SW_GEOMETRY, geometry_word(g.e, g.s));
 		if (wait)
 			st->view().format_overflow(
@@ -310,4 +316,54 @@ extern "C" uint64_t gpu_maps_c_hash_status(struct gpu_maps_c_hash *h,
 					   uint32_t w)
 {
 	return __atomic_load_n(h->status + w, __ATOMIC_ACQUIRE);
+}
+
+/*
+ * Pre-waits (gpu/pw-20261218). An application call that blocks the host until
+ * the GPU has run the work queued before it (a synchronous copy, cudaFree,
+ * cudaFreeHost, an asynchronous copy to pageable memory) holds every other
+ * thread's kernel launch in the context until it returns, so the delivery,
+ * which launches kernels, stalls for as long as the application waits. Waiting
+ * first with a call that does not hold launches (a stream or context
+ * synchronization), then letting the original call run, removes the hold; the
+ * original call then finds the work done. The host calls these just before
+ * the original call; they do nothing while no record stream is open.
+ */
+static std::atomic<uint64_t> g_prewaits[3];
+
+extern "C" void gpu_maps_c_prewait_stream(void *stream)
+{
+	if (g_streams.load(std::memory_order_acquire) == 0)
+		return;
+	g_prewaits[0].fetch_add(1, std::memory_order_relaxed);
+	(void)cuStreamSynchronize((CUstream)stream);
+}
+
+extern "C" void gpu_maps_c_prewait_context(void)
+{
+	if (g_streams.load(std::memory_order_acquire) == 0)
+		return;
+	g_prewaits[1].fetch_add(1, std::memory_order_relaxed);
+	(void)cuCtxSynchronize();
+}
+
+extern "C" void gpu_maps_c_prewait_async_copy(const void *host_dst,
+					      void *stream)
+{
+	if (g_streams.load(std::memory_order_acquire) == 0)
+		return;
+	// pinned or managed memory is known to the driver; only an asynchronous
+	// copy into pageable memory blocks the host (and holds launches)
+	unsigned int type = 0;
+	if (cuPointerGetAttribute(&type, CU_POINTER_ATTRIBUTE_MEMORY_TYPE,
+				  (CUdeviceptr)host_dst) == CUDA_SUCCESS)
+		return;
+	g_prewaits[2].fetch_add(1, std::memory_order_relaxed);
+	(void)cuStreamSynchronize((CUstream)stream);
+}
+
+extern "C" void gpu_maps_c_prewait_counts(uint64_t out[3])
+{
+	for (int i = 0; i < 3; i++)
+		out[i] = g_prewaits[i].load(std::memory_order_relaxed);
 }
