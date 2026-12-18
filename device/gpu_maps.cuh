@@ -98,6 +98,35 @@ __device__ __forceinline__ int64_t emit_inline(uint64_t g, uint64_t geom,
 	return RET_OK;
 }
 
+// W2-W4 of record_output_words with the words by value: reserve (acq_rel add), store the
+// words weak from registers, release the commit. Shared by record_output_words and
+// record_output_wait_words.
+template <int N>
+__device__ __forceinline__ int64_t emit_words(uint64_t g, uint64_t geom, const uint64_t (&w)[N])
+{
+	using namespace bpftime_recstream;
+	using namespace recstream_impl;
+	const uint64_t cap = geom_cap(geom);
+#if BPFTIME_RECSTREAM_FAULT == 1
+	const uint64_t o = ld_relaxed(g + WORD_OFF);
+	st_relaxed(g + WORD_OFF, o + W_ADD);
+#else
+	const uint64_t o = atom_add_acq_rel(g + WORD_OFF, W_ADD);
+#endif
+	if (is_closed(o))
+		return RET_EAGAIN;
+	const uint64_t i = count_of(o);
+	if (i >= cap)
+		return RET_ENOSPC;
+	const uint64_t slot =
+		g + slot_offset(cap, geom_s_words(geom) * 8, (uint32_t)buf_of(o), i);
+#pragma unroll
+	for (int k = 0; k < N; k++)
+		st_weak(slot + 8 + 8 * k, w[k]);
+	st_release(slot, make_commit(lap_of(o), N, i));
+	return RET_OK;
+}
+
 // record_output with the record as N 64-bit words passed by value (N fixed at
 // compile time, as geom's record words): an nvcc-compiled probe keeps them in
 // registers. A record built in a struct and passed by pointer is read here as
@@ -122,24 +151,7 @@ __device__ __forceinline__ int64_t record_output_words(uint64_t base, uint64_t g
 			1);
 		return closed ? RET_EAGAIN : RET_ENOSPC;
 	}
-#if BPFTIME_RECSTREAM_FAULT == 1
-	const uint64_t o = ld_relaxed(g + WORD_OFF);
-	st_relaxed(g + WORD_OFF, o + W_ADD);
-#else
-	const uint64_t o = atom_add_acq_rel(g + WORD_OFF, W_ADD);
-#endif
-	if (is_closed(o))
-		return RET_EAGAIN;
-	const uint64_t i = count_of(o);
-	if (i >= cap)
-		return RET_ENOSPC;
-	const uint64_t slot =
-		g + slot_offset(cap, geom_s_words(geom) * 8, (uint32_t)buf_of(o), i);
-#pragma unroll
-	for (int k = 0; k < N; k++)
-		st_weak(slot + 8 + 8 * k, w[k]);
-	st_release(slot, make_commit(lap_of(o), N, i));
-	return RET_OK;
+	return emit_words(g, geom, w);
 }
 
 // One record of the stream (rec: 8-aligned, the record's bytes as geom
@@ -190,6 +202,39 @@ __device__ __forceinline__ int64_t record_output_wait(uint64_t base, uint64_t ge
 		return (int64_t)recwait_impl::__gpu_maps_recwait_put(ctl, words, (uint64_t)rec,
 						       gpu_maps_recwait::FROM_EMIT);
 	return r;
+}
+
+// record_output_wait with the record as N 64-bit words passed by value, as
+// record_output_words: the words stay in registers on the stream's path; only a
+// record that goes to the overflow channel is copied to local memory for it.
+// 0 written; -11 dropped (the stream closed at exit, or the overflow given up).
+template <int N>
+__device__ __forceinline__ int64_t record_output_wait_words(uint64_t base, uint64_t geom,
+							     uint64_t ctl, const uint64_t (&w)[N])
+{
+	using namespace bpftime_recstream;
+	const uint64_t g = recstream_impl::to_global(base);
+	const uint64_t v = recstream_impl::ld_relaxed(g + WORD_OFF);
+	if ((v & W_CLOSED) != 0) {
+		uint32_t smid;
+		asm volatile("mov.u32 %0, %%smid;" : "=r"(smid));
+		recstream_impl::red_add(g + counter_offset(CTR_CLOSED, 0) +
+						(uint64_t)(smid & (CTR_SM_GROUPS - 1)) * CTR_LANES * 8,
+					1);
+		return RET_EAGAIN;
+	}
+	uint64_t from = gpu_maps_recwait::FROM_HINT;
+	if ((v >> W_COUNT_SHIFT) < geom_cap(geom)) {
+		const int64_t r = emit_words(g, geom, w);
+		if (r != RET_ENOSPC)
+			return r;
+		from = gpu_maps_recwait::FROM_EMIT;
+	}
+	uint64_t rec[N];
+#pragma unroll
+	for (int k = 0; k < N; k++)
+		rec[k] = w[k];
+	return (int64_t)recwait_impl::__gpu_maps_recwait_put(ctl, N, (uint64_t)rec, from);
 }
 } // namespace gpu_maps_dev
 

@@ -106,9 +106,14 @@ while the consumer falls behind.
 - **PTX hosts:** `gpu_maps_c_record_output_wait` gives the record output's text for a stream in
   the mode, and `gpu_maps_c_recwait_ptx()` the device function to put after
   `gpu_maps_c_recstream_ptx()`.
+- **CUDA C hosts:** `gpu_maps_dev::record_output_wait_words` takes the record as 64-bit words by
+  value, as `record_output_words` does for the plain stream: the words stay in registers on the
+  stream's path, and only a record that goes to the overflow channel is copied to local memory.
+  `record_output_wait` (the record by pointer) keeps the record in local memory on every call.
 - **Tests:** `test/recwait/build_run.sh <build dir>`: 32x the stream's size through the
   overflow with every record delivered once (contents checked; also with 36-word records, and
-  with the producer a PTX kernel built from the emitter's text), a consumer paused 0.5 s (writers
+  with the producer a PTX kernel built from the emitter's text, and with the record by value),
+  a consumer paused 0.5 s (writers
   wait, none lost), paused 2 s and never polling (dropped after the bound, counted, the
   application ends), a partial round delivered after a synchronize, the mode off (drops as
   before), and a control with the doorbell ring removed (caught).

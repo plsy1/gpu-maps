@@ -1,7 +1,11 @@
 // recwait_test: the record stream's wait-when-full mode on the C API and the
 // CUDA C device forms (checks T1-T5 of the plan's rules).
 //
-//   recwait_test CASE    (overflow | slow | stall | gone | partial | drop | ptx | unpub)
+//   recwait_test CASE    (overflow | slow | stall | gone | partial | drop | words | wwords |
+//                         ptx | unpub)
+//
+// wwords: as overflow, the producer writing through record_output_wait_words
+// (the record's 4 words by value).
 //
 // unpub (built with GPU_MAPS_RECWAIT_FAULT=2): one writer reserves a slot in
 // the first round and never publishes; the crosser's wait for it ends at the
@@ -83,6 +87,16 @@ __global__ void produce_words(uint64_t base, uint64_t geom, uint64_t launch, uin
 	const uint64_t id = id0 + (uint64_t)blockIdx.x * blockDim.x + threadIdx.x;
 	const uint64_t w[4] = { id, launch, wordk(id, 2), wordk(id, 3) };
 	if (gpu_maps_dev::record_output_words(base, geom, w) != 0)
+		atomicAdd(refused, 1ull);
+}
+
+// The wwords case: record_output_wait_words, 4 words by value, on the wait stream
+__global__ void produce_wwords(uint64_t base, uint64_t geom, uint64_t ctl, uint64_t launch,
+			       uint64_t id0, unsigned long long *refused)
+{
+	const uint64_t id = id0 + (uint64_t)blockIdx.x * blockDim.x + threadIdx.x;
+	const uint64_t w[4] = { id, launch, wordk(id, 2), wordk(id, 3) };
+	if (gpu_maps_dev::record_output_wait_words(base, geom, ctl, w) != 0)
 		atomicAdd(refused, 1ull);
 }
 
@@ -189,7 +203,7 @@ int main(int argc, char **argv)
 	h.at_exit = h_at_exit;
 	gpu_maps_c_set_host(&h);
 	uint64_t base = 0, packed = 0, ctl = 0;
-	if (mode == "words")
+	if (mode == "words" || mode == "wwords")
 		nw = 4;
 	stream = mode == "drop" || mode == "words" ?
 			 gpu_maps_c_stream_open(nw * 8, 0, 0, &base, &packed) :
@@ -243,6 +257,8 @@ int main(int argc, char **argv)
 			}
 		} else if (mode == "words") {
 			produce_words<<<BLOCKS, THREADS>>>(base, geom, l, id0, refused);
+		} else if (mode == "wwords") {
+			produce_wwords<<<BLOCKS, THREADS>>>(base, geom, ctl, l, id0, refused);
 		} else {
 			produce<<<BLOCKS, THREADS>>>(base, geom, ctl, l, id0, refused, nw);
 		}
@@ -286,7 +302,8 @@ int main(int argc, char **argv)
 	// unpub: the stalled writer's attempt is neither written nor dropped
 	const uint64_t stalled = mode == "unpub" ? 1 : 0;
 	bool ok = attempts == total && delivered + drops + stalled == total && dups == 0 && bad == 0;
-	if (mode == "overflow" || mode == "slow" || mode == "partial" || mode == "ptx")
+	if (mode == "overflow" || mode == "slow" || mode == "partial" || mode == "ptx" ||
+	    mode == "wwords")
 		ok = ok && missing == 0 && drops == 0 && W(2) > 0 && refused_h == 0;
 	if (mode == "slow")
 		ok = ok && W(4) > 0 && max_launch_s >= 0.3;

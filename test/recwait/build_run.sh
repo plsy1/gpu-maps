@@ -10,7 +10,7 @@ L="-L$B -lgpu_maps_stream_c -lgpu_maps_emit_c -Xlinker -rpath=$B -lcuda"
 nvcc $F "$H/recwait_test.cu" -o "$O/recwait_test" $L 2> "$O/build.log" || { tail -5 "$O/build.log"; exit 2; }
 nvcc $F -DGPU_MAPS_RECWAIT_FAULT=1 "$H/recwait_test.cu" -o "$O/recwait_test_fault1" $L 2>> "$O/build.log" || exit 2
 nvcc $F -DGPU_MAPS_RECWAIT_FAULT=2 "$H/recwait_test.cu" -o "$O/recwait_test_fault2" $L 2>> "$O/build.log" || exit 2
-for c in ${*:-overflow slow stall gone partial drop words ptx unpub control}; do
+for c in ${*:-overflow slow stall gone partial drop words wwords ptx unpub control}; do
   if [ $c = unpub ]; then
     timeout -k 5 120 "$O/recwait_test_fault2" unpub > "$O/$c.txt" 2>&1; rc=$?
     v=$(tail -1 "$O/$c.txt")
