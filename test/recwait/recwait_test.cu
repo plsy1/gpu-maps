@@ -75,6 +75,17 @@ __global__ void produce(uint64_t base, uint64_t geom, uint64_t ctl, uint64_t lau
 		atomicAdd(refused, 1ull);
 }
 
+// The words case: record_output_words (the record by value in registers), 4 words,
+// on the plain stream as the drop case
+__global__ void produce_words(uint64_t base, uint64_t geom, uint64_t launch, uint64_t id0,
+			      unsigned long long *refused)
+{
+	const uint64_t id = id0 + (uint64_t)blockIdx.x * blockDim.x + threadIdx.x;
+	const uint64_t w[4] = { id, launch, wordk(id, 2), wordk(id, 3) };
+	if (gpu_maps_dev::record_output_words(base, geom, w) != 0)
+		atomicAdd(refused, 1ull);
+}
+
 // ---- the host interface
 static std::atomic<uint64_t> syncs{ 0 };
 static std::atomic<void (*)(void)> listener{ nullptr };
@@ -178,7 +189,9 @@ int main(int argc, char **argv)
 	h.at_exit = h_at_exit;
 	gpu_maps_c_set_host(&h);
 	uint64_t base = 0, packed = 0, ctl = 0;
-	stream = mode == "drop" ?
+	if (mode == "words")
+		nw = 4;
+	stream = mode == "drop" || mode == "words" ?
 			 gpu_maps_c_stream_open(nw * 8, 0, 0, &base, &packed) :
 			 gpu_maps_c_stream_open_wait(nw * 8, 0, 0, 1 << 20, 1000, &base, &packed, &ctl);
 	if (!stream) {
@@ -228,6 +241,8 @@ int main(int argc, char **argv)
 				printf("launch failed\n");
 				return 2;
 			}
+		} else if (mode == "words") {
+			produce_words<<<BLOCKS, THREADS>>>(base, geom, l, id0, refused);
 		} else {
 			produce<<<BLOCKS, THREADS>>>(base, geom, ctl, l, id0, refused, nw);
 		}
@@ -277,7 +292,7 @@ int main(int argc, char **argv)
 		ok = ok && W(4) > 0 && max_launch_s >= 0.3;
 	if (mode == "partial")
 		ok = ok && W(6) > 0 && missing_before_exit == 0;
-	if (mode == "drop")
+	if (mode == "drop" || mode == "words")
 		ok = ok && drops > 0 && W(2) == 0;
 	if (mode == "unpub")
 		ok = ok && W(12) == 1 && W(16) >= 1 && W(7) > 0 && max_launch_s < 1.0 + 2.0;

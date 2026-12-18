@@ -98,6 +98,50 @@ __device__ __forceinline__ int64_t emit_inline(uint64_t g, uint64_t geom,
 	return RET_OK;
 }
 
+// record_output with the record as N 64-bit words passed by value (N fixed at
+// compile time, as geom's record words): an nvcc-compiled probe keeps them in
+// registers. A record built in a struct and passed by pointer is read here as
+// 64-bit words, which keeps the struct in local memory (NVBit block_sched:
+// 6.5 against 8.3 t/s, results gpu/nw-20261218). 0 written; -28 no room
+// (counted); -11 the stream is closed (counted).
+template <int N>
+__device__ __forceinline__ int64_t record_output_words(uint64_t base, uint64_t geom,
+							const uint64_t (&w)[N])
+{
+	using namespace bpftime_recstream;
+	using namespace recstream_impl;
+	const uint64_t g = to_global(base);
+	const uint64_t v = ld_relaxed(g + WORD_OFF);
+	const bool closed = (v & W_CLOSED) != 0;
+	const uint64_t cap = geom_cap(geom);
+	if (closed || (v >> W_COUNT_SHIFT) >= cap) {
+		uint32_t smid;
+		asm volatile("mov.u32 %0, %%smid;" : "=r"(smid));
+		red_add(g + counter_offset(closed ? CTR_CLOSED : CTR_FULL, 0) +
+				(uint64_t)(smid & (CTR_SM_GROUPS - 1)) * CTR_LANES * 8,
+			1);
+		return closed ? RET_EAGAIN : RET_ENOSPC;
+	}
+#if BPFTIME_RECSTREAM_FAULT == 1
+	const uint64_t o = ld_relaxed(g + WORD_OFF);
+	st_relaxed(g + WORD_OFF, o + W_ADD);
+#else
+	const uint64_t o = atom_add_acq_rel(g + WORD_OFF, W_ADD);
+#endif
+	if (is_closed(o))
+		return RET_EAGAIN;
+	const uint64_t i = count_of(o);
+	if (i >= cap)
+		return RET_ENOSPC;
+	const uint64_t slot =
+		g + slot_offset(cap, geom_s_words(geom) * 8, (uint32_t)buf_of(o), i);
+#pragma unroll
+	for (int k = 0; k < N; k++)
+		st_weak(slot + 8 + 8 * k, w[k]);
+	st_release(slot, make_commit(lap_of(o), N, i));
+	return RET_OK;
+}
+
 // One record of the stream (rec: 8-aligned, the record's bytes as geom
 // says). 0 written; -28 no room (counted); -11 the stream is closed
 // (counted). The closed/full check is inline, as record_output's.
