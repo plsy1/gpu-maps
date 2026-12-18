@@ -172,6 +172,22 @@ CUdeviceptr find_wait_ctl(const uint64_t *area_words, uint64_t generation);
 // registers it for delivery; returns it (0: refused). Never throws. The
 // area must stay at this address for the process's life.
 CUdeviceptr make_block(const area_view &area);
+// Pre-waits (gpu/pw-20261218). An application call that blocks the host until
+// the GPU has run the work queued before it (a synchronous copy, cuMemFree,
+// cuMemFreeHost, an asynchronous copy to pageable memory) holds every other
+// thread's kernel launch in the context until it returns, so the delivery,
+// which launches kernels, stalls as long as the application waits. A host
+// calls one of these just before such a call: it waits first with a call that
+// does not hold launches, then the original call finds the work done. They do
+// nothing until a block is made in the process. Synchronous copies: the
+// stream they run on (CU_STREAM_LEGACY, or CU_STREAM_PER_THREAD for the
+// per-thread forms); frees: the context; an asynchronous copy to host memory:
+// its destination and stream (waits only when it is pageable).
+void prewait_stream(CUstream stream);
+void prewait_context();
+void prewait_async_copy(const void *host_dst, CUstream stream);
+// counts: stream, context, async
+void prewait_counts(uint64_t out[3]);
 // Tests: the exit passes now, as the exit handler runs them.
 void exit_now_for_test();
 // Tests: passes consumed by this process (all maps).

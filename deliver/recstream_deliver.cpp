@@ -1187,6 +1187,10 @@ CUdeviceptr find_wait_ctl(const uint64_t *area_words, uint64_t generation)
 	return 0;
 }
 
+// blocks made in this process (never unmade): the pre-waits do nothing at 0
+static std::atomic<uint64_t> blocks_made{ 0 };
+static std::atomic<uint64_t> prewaits[3];
+
 CUdeviceptr make_block(const area_view &area)
 {
 	// the area's view for this call (a registered block keeps a copy)
@@ -1338,6 +1342,7 @@ CUdeviceptr make_block(const area_view &area)
 			}
 			s.regs.push_back(r);
 		}
+		blocks_made.fetch_add(1, std::memory_order_release);
 		if (first)
 			start_delivery(s);
 		// the drainer after the registration: the delivery's context is set
@@ -1359,6 +1364,42 @@ CUdeviceptr make_block(const area_view &area)
 		(uint64_t)r->block, r->e, r->s,
 		r->has_buffers ? ", this process owns the map" : "");
 	return r->block;
+}
+
+void prewait_stream(CUstream stream)
+{
+	if (blocks_made.load(std::memory_order_acquire) == 0)
+		return;
+	prewaits[0].fetch_add(1, std::memory_order_relaxed);
+	(void)cuStreamSynchronize(stream);
+}
+
+void prewait_context()
+{
+	if (blocks_made.load(std::memory_order_acquire) == 0)
+		return;
+	prewaits[1].fetch_add(1, std::memory_order_relaxed);
+	(void)cuCtxSynchronize();
+}
+
+void prewait_async_copy(const void *host_dst, CUstream stream)
+{
+	if (blocks_made.load(std::memory_order_acquire) == 0)
+		return;
+	// pinned or managed memory is known to the driver; only an asynchronous
+	// copy into pageable memory blocks the host (and holds launches)
+	unsigned int type = 0;
+	if (cuPointerGetAttribute(&type, CU_POINTER_ATTRIBUTE_MEMORY_TYPE,
+				  (CUdeviceptr)host_dst) == CUDA_SUCCESS)
+		return;
+	prewaits[2].fetch_add(1, std::memory_order_relaxed);
+	(void)cuStreamSynchronize(stream);
+}
+
+void prewait_counts(uint64_t out[3])
+{
+	for (int i = 0; i < 3; i++)
+		out[i] = prewaits[i].load(std::memory_order_relaxed);
 }
 
 void exit_now_for_test()

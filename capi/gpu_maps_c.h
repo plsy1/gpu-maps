@@ -79,7 +79,8 @@ void gpu_maps_c_set_host(const struct gpu_maps_host *host);
  * (CU_STREAM_LEGACY, or CU_STREAM_PER_THREAD for the per-thread forms); frees
  * (cuMemFree, cuMemFreeHost): the context; an asynchronous copy to host memory:
  * the copy's destination and stream (waits only when it is pageable). They do
- * nothing while no record stream is open; counts: stream, context, async. */
+ * nothing until a record stream block is made in the process; counts: stream,
+ * context, async. */
 void gpu_maps_c_prewait_stream(void *stream);
 void gpu_maps_c_prewait_context(void);
 void gpu_maps_c_prewait_async_copy(const void *host_dst, void *stream);
