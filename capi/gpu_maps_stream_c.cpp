@@ -2,6 +2,7 @@
 // process. The area is formatted as bpftime's map object formats it
 // (runtime/src/bpf_map/gpu/nv_gpu_record_stream_map.cpp), then the device
 // block and the delivery come from gpu_maps/deliver.
+#include <sys/mman.h>
 #include "gpu_maps_c.h"
 #include "gpu_maps_host.h"
 #include "gpu_maps_log.hpp"
@@ -47,10 +48,15 @@ stream_open(uint64_t record_bytes, uint64_t min_entries, uint64_t max_mb,
 		const uint64_t bytes =
 			shared_bytes(g.e, g.s) +
 			(wait ? gpu_maps_recwait::overflow_area_bytes(round, g.slot) : 0);
-		void *area = std::aligned_alloc(4096, (bytes + 4095) / 4096 * 4096);
-		if (!area)
+		// an anonymous private mapping: zero-filled by the kernel (mmap(2)),
+		// each page only when first touched, so a large queue costs nothing
+		// up front (clearing it took about 20 ms per 200 MB). Like before,
+		// the area is never freed (the delivery may hold it until exit).
+		void *area = mmap(nullptr, (bytes + 4095) / 4096 * 4096,
+				  PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS,
+				  -1, 0);
+		if (area == MAP_FAILED)
 			return nullptr;
-		std::memset(area, 0, bytes);
 		uint64_t *w = (uint64_t *)area;
 		w[MH_MAGIC] = AREA_MAGIC;
 		w[MH_GEOMETRY] = geometry_word(g.e, g.s);

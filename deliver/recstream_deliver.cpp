@@ -1306,11 +1306,15 @@ CUdeviceptr make_block(const area_view &area)
 		if (rc != CUDA_SUCCESS)
 			return refuse("no device block");
 		CUdeviceptr dev = 0;
+		// not cleared: every staging word the host reads in a pass is
+		// written by that pass's kernels first (the header by the switch
+		// kernel's thread 0, the counter rows by its threads 1-64, the tags
+		// of slots 0..n-1 by the scan), and nothing is read from a pass
+		// whose kernels did not complete (the SH_PASS check). Clearing it
+		// took about 20 ms per 100 MB at the stream's creation.
 		rc = cuMemAllocHost((void **)&r->staging, stg_bytes);
-		if (rc == CUDA_SUCCESS) {
-			memset(r->staging, 0, stg_bytes);
+		if (rc == CUDA_SUCCESS)
 			rc = cuMemHostGetDevicePointer(&dev, r->staging, 0);
-		}
 		if (rc != CUDA_SUCCESS ||
 		    dev != (CUdeviceptr)(uintptr_t)r->staging)
 			return refuse(rc != CUDA_SUCCESS ? "no staging" :
