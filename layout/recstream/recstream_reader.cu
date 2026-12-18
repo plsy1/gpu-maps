@@ -20,8 +20,10 @@
 //   striding by T over the job's slots (SPEC 4.4; one thread per slot when
 //   T >= n). A job runs only if job_pass is this pass. Slot i < n[job_buf]:
 //   acquire the commit word; this lap's and this slot's: copy the record
-//   words to staging, take the slot with a relaxed compare-and-swap to 0, tag
-//   it; 0: tag 0, never wait; another lap's commit: CHAIN_FAULT; anything
+//   words to staging (the warp copies its valid slots' words together,
+//   neighbouring lanes on neighbouring words, between two bar.warp.syncs),
+//   take the slot with a relaxed compare-and-swap to 0, tag it; 0: tag 0,
+//   never wait; another lap's commit: CHAIN_FAULT; anything
 //   else: TAG_MISMATCH; a failed take: TAKE_FAULT (all three must stay 0).
 //   The takes are counted into done[b] and taken once per warp and round (a
 //   ballot over the warp's lanes; every thread runs the same rounds), after
@@ -364,17 +366,45 @@ extern "C" __global__ void __launch_bounds__(256)
 	const u32 warp0 = threadIdx.x & ~31u;
 	const u32 lanes = blockDim.x - warp0 < 32 ? blockDim.x - warp0 : 32;
 	const u32 warp_mask = lanes == 32 ? 0xffffffffu : (1u << lanes) - 1;
+	const u32 lane = threadIdx.x & 31;
+	const u32 wps = (u32)(s / 8); // payload words a slot holds
 	for (u64 base = 0; base < n; base += T) {
 		const u64 i = base + t0;
-		u32 took = 0;
+		const u64 i0 = i - lane; // the warp's first slot
+		u32 took = 0, w = 0, ok = 0;
+		u64 x = 0;
+		if (i < n) {
+			x = ld_acquire(g + slot_offset(cap, s, b, i)); // the commit word
+			const u64 cw = commit_words(x);
+			if (x == make_commit(L, cw, i) && cw >= 1 && cw <= wps) {
+				ok = 1;
+				w = (u32)cw;
+			}
+		}
+		// the warp copies its valid slots' words together, neighbouring
+		// lanes on neighbouring words: each lane's acquire is ordered
+		// before the other lanes' loads by bar.warp.sync (memory ordering
+		// among the threads taking part, PTX ISA), and every copy before
+		// any lane's take by the second one
+		const u32 okm = __nvvm_vote_ballot_sync(warp_mask, ok != 0);
+		__nvvm_bar_warp_sync(warp_mask);
+		if (okm != 0) {
+			const u32 words = lanes * wps;
+			for (u32 q0 = 0; q0 < words; q0 += lanes) { // the warp's lanes, not 32
+				const u32 q = q0 + lane;
+				const u32 sl = q < words ? q / wps : 0;
+				const u32 ws = (u32)__nvvm_shfl_sync_idx_i32(warp_mask, (int)w, (int)sl, 0x1f);
+				const u32 k = q % wps + 1;
+				if (q < words && ((okm >> sl) & 1) && k <= ws)
+					st_weak(st + staging_tag_offset(s, i0 + sl) + 8 * k,
+						ld_weak(g + slot_offset(cap, s, b, i0 + sl) + 8 * k));
+			}
+		}
+		__nvvm_bar_warp_sync(warp_mask);
 		if (i < n) {
 			const u64 slot = g + slot_offset(cap, s, b, i);
 			const u64 tag = st + staging_tag_offset(s, i);
-			const u64 x = ld_acquire(slot); // the commit word
-			const u64 w = commit_words(x);
-			if (x == make_commit(L, w, i) && w >= 1 && w <= s / 8) {
-				for (u64 k = 1; k <= w; k++)
-					st_weak(tag + 8 * k, ld_weak(slot + 8 * k));
+			if (ok) {
 				if (cas_relaxed(slot, x, 0) == x) {
 					st_weak(tag, x);
 					took = 1;

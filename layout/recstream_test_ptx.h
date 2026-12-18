@@ -4273,217 +4273,255 @@ $L__BB0_36:
 )
 .maxntid 256, 1, 1
 {
-	.reg .pred 	%p<25>;
-	.reg .b32 	%r<27>;
-	.reg .b64 	%rd<119>;
+	.reg .pred 	%p<38>;
+	.reg .b32 	%r<49>;
+	.reg .b64 	%rd<107>;
 
-	ld.param.u64 	%rd43, [bpftime_rec_scan_param_3];
-	ld.param.u64 	%rd46, [bpftime_rec_scan_param_0];
+	ld.param.u64 	%rd28, [bpftime_rec_scan_param_3];
+	ld.param.u64 	%rd31, [bpftime_rec_scan_param_0];
 	// begin inline asm
-	cvta.to.global.u64 %rd45, %rd46;
+	cvta.to.global.u64 %rd30, %rd31;
 	// end inline asm
-	ld.param.u64 	%rd48, [bpftime_rec_scan_param_1];
+	ld.param.u64 	%rd33, [bpftime_rec_scan_param_1];
 	// begin inline asm
-	cvta.to.global.u64 %rd47, %rd48;
+	cvta.to.global.u64 %rd32, %rd33;
 	// end inline asm
-	ld.param.u64 	%rd52, [bpftime_rec_scan_param_2];
-	add.s64 	%rd50, %rd45, 344;
+	ld.param.u64 	%rd37, [bpftime_rec_scan_param_2];
+	add.s64 	%rd35, %rd30, 344;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd49, [%rd50];
+	ld.relaxed.gpu.global.b64 %rd34, [%rd35];
 	// end inline asm
-	setp.ne.s64 	%p2, %rd49, %rd52;
-	mov.u64 	%rd111, 0;
-	mov.u32 	%r26, 0;
-	mov.u64 	%rd112, %rd111;
-	@%p2 bra 	$L__BB1_3;
-	add.s64 	%rd54, %rd45, 352;
+	setp.ne.s64 	%p4, %rd34, %rd37;
+	mov.u64 	%rd103, 0;
+	mov.u32 	%r45, 0;
+	mov.u64 	%rd104, %rd103;
+	@%p4 bra 	$L__BB1_3;
+	add.s64 	%rd39, %rd30, 352;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd53, [%rd54];
+	ld.relaxed.gpu.global.b64 %rd38, [%rd39];
 	// end inline asm
-	setp.eq.s64 	%p3, %rd53, 0;
-	mov.u64 	%rd112, %rd111;
-	@%p3 bra 	$L__BB1_3;
-	add.s64 	%rd57, %rd45, 360;
+	setp.eq.s64 	%p5, %rd38, 0;
+	mov.u64 	%rd104, %rd103;
+	@%p5 bra 	$L__BB1_3;
+	add.s64 	%rd42, %rd30, 360;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd56, [%rd57];
+	ld.relaxed.gpu.global.b64 %rd41, [%rd42];
 	// end inline asm
-	cvt.u32.u64 	%r7, %rd56;
-	and.b32  	%r26, %r7, 1;
-	shl.b32 	%r8, %r26, 3;
-	or.b32  	%r9, %r8, 304;
-	cvt.u64.u32 	%rd62, %r9;
-	add.s64 	%rd59, %rd45, %rd62;
+	cvt.u32.u64 	%r20, %rd41;
+	and.b32  	%r45, %r20, 1;
+	shl.b32 	%r21, %r45, 3;
+	or.b32  	%r22, %r21, 304;
+	cvt.u64.u32 	%rd47, %r22;
+	add.s64 	%rd44, %rd30, %rd47;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd58, [%rd59];
+	ld.relaxed.gpu.global.b64 %rd43, [%rd44];
 	// end inline asm
-	min.u64 	%rd112, %rd58, %rd43;
-	or.b32  	%r10, %r8, 288;
-	cvt.u64.u32 	%rd63, %r10;
-	add.s64 	%rd61, %rd45, %rd63;
+	min.u64 	%rd104, %rd43, %rd28;
+	or.b32  	%r23, %r21, 288;
+	cvt.u64.u32 	%rd48, %r23;
+	add.s64 	%rd46, %rd30, %rd48;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd60, [%rd61];
+	ld.relaxed.gpu.global.b64 %rd45, [%rd46];
 	// end inline asm
-	and.b64  	%rd111, %rd60, 15;
+	and.b64  	%rd103, %rd45, 15;
 $L__BB1_3:
-	setp.eq.s64 	%p5, %rd112, 0;
-	@%p5 bra 	$L__BB1_16;
-	ld.param.u64 	%rd44, [bpftime_rec_scan_param_4];
-	mov.u32 	%r11, %nctaid.x;
-	cvt.u64.u32 	%rd7, %r11;
-	mov.u32 	%r12, %ntid.x;
-	cvt.u64.u32 	%rd8, %r12;
-	mul.wide.u32 	%rd9, %r11, %r12;
-	mov.u32 	%r13, %ctaid.x;
-	mul.wide.u32 	%rd10, %r13, %r12;
-	mov.u32 	%r14, %tid.x;
-	cvt.u64.u32 	%rd11, %r14;
-	add.s64 	%rd12, %rd10, %rd11;
-	and.b32  	%r15, %r14, -32;
-	sub.s32 	%r16, %r12, %r15;
-	min.u32 	%r17, %r16, 32;
-	setp.gt.u32 	%p4, %r16, 31;
-	mov.u32 	%r18, -1;
-	shl.b32 	%r19, %r18, %r17;
-	not.b32 	%r20, %r19;
-	selp.b32 	%r3, -1, %r20, %p4;
-	cvt.u32.u64 	%r21, %rd11;
-	cvt.u64.u32 	%rd65, %r26;
-	mul.lo.s64 	%rd13, %rd65, %rd43;
-	add.s64 	%rd14, %rd44, 8;
-	add.s64 	%rd15, %rd45, 16896;
-	add.s64 	%rd16, %rd47, 704;
-	shl.b64 	%rd17, %rd111, 44;
-	shr.u64 	%rd18, %rd44, 3;
-	add.s64 	%rd96, %rd45, 24;
-	and.b32  	%r4, %r21, 31;
-	shl.b32 	%r22, %r26, 3;
-	or.b32  	%r23, %r22, 448;
-	cvt.u64.u32 	%rd66, %r23;
-	add.s64 	%rd107, %rd45, %rd66;
-	add.s64 	%rd109, %rd45, 464;
-	mul.lo.s64 	%rd67, %rd12, %rd14;
-	add.s64 	%rd68, %rd47, %rd67;
-	add.s64 	%rd114, %rd68, 712;
-	mul.lo.s64 	%rd69, %rd14, %rd7;
-	mul.lo.s64 	%rd23, %rd69, %rd8;
-	add.s64 	%rd70, %rd13, %rd10;
-	add.s64 	%rd71, %rd70, %rd11;
-	mul.lo.s64 	%rd72, %rd71, %rd14;
-	add.s64 	%rd73, %rd45, %rd72;
-	add.s64 	%rd113, %rd73, 16904;
-	mov.u64 	%rd115, 0;
-	mov.pred 	%p6, 0;
-	mov.pred 	%p14, -1;
-	setp.eq.s32 	%p20, %r4, 0;
+	setp.eq.s64 	%p7, %rd104, 0;
+	@%p7 bra 	$L__BB1_25;
+	ld.param.u64 	%rd29, [bpftime_rec_scan_param_4];
+	mov.u32 	%r24, %nctaid.x;
+	mov.u32 	%r25, %ntid.x;
+	mul.wide.u32 	%rd7, %r24, %r25;
+	mov.u32 	%r26, %ctaid.x;
+	mul.wide.u32 	%rd49, %r26, %r25;
+	mov.u32 	%r27, %tid.x;
+	cvt.u64.u32 	%rd50, %r27;
+	add.s64 	%rd8, %rd49, %rd50;
+	and.b32  	%r28, %r27, -32;
+	sub.s32 	%r29, %r25, %r28;
+	min.u32 	%r3, %r29, 32;
+	setp.gt.u32 	%p6, %r29, 31;
+	mov.u32 	%r30, -1;
+	shl.b32 	%r31, %r30, %r3;
+	not.b32 	%r32, %r31;
+	selp.b32 	%r4, -1, %r32, %p6;
+	and.b32  	%r5, %r27, 31;
+	shr.u64 	%rd9, %rd29, 3;
+	cvt.u32.u64 	%r6, %rd9;
+	cvt.u64.u32 	%rd10, %r5;
+	cvt.u64.u32 	%rd52, %r45;
+	mul.lo.s64 	%rd11, %rd52, %rd28;
+	add.s64 	%rd12, %rd29, 8;
+	add.s64 	%rd13, %rd30, 16896;
+	shl.b64 	%rd14, %rd103, 44;
+	and.b64  	%rd15, %rd9, 4294967295;
+	mul.lo.s32 	%r7, %r3, %r6;
+	add.s64 	%rd16, %rd32, 704;
+	add.s64 	%rd95, %rd30, 24;
+	shl.b32 	%r33, %r45, 3;
+	or.b32  	%r34, %r33, 448;
+	cvt.u64.u32 	%rd53, %r34;
+	add.s64 	%rd99, %rd30, %rd53;
+	add.s64 	%rd101, %rd30, 464;
+	mov.u64 	%rd51, 0;
+	mov.pred 	%p8, 0;
+	setp.eq.s32 	%p12, %r7, 0;
+	mov.pred 	%p31, -1;
+	setp.eq.s32 	%p32, %r5, 0;
+	mov.u64 	%rd105, %rd51;
 	bra.uni 	$L__BB1_5;
-$L__BB1_15:
-	add.s64 	%rd115, %rd115, %rd9;
-	add.s64 	%rd114, %rd114, %rd23;
-	add.s64 	%rd113, %rd113, %rd23;
-	setp.lt.u64 	%p23, %rd115, %rd112;
-	@%p23 bra 	$L__BB1_5;
-	bra.uni 	$L__BB1_16;
+$L__BB1_24:
+	add.s64 	%rd105, %rd105, %rd7;
+	setp.lt.u64 	%p35, %rd105, %rd104;
+	@%p35 bra 	$L__BB1_5;
+	bra.uni 	$L__BB1_25;
 $L__BB1_5:
-	add.s64 	%rd28, %rd12, %rd115;
-	setp.ge.u64 	%p7, %rd28, %rd112;
-	mov.pred 	%p24, %p6;
-	@%p7 bra 	$L__BB1_13;
-	add.s64 	%rd76, %rd28, %rd13;
-	mul.lo.s64 	%rd77, %rd76, %rd14;
-	add.s64 	%rd29, %rd15, %rd77;
-	mul.lo.s64 	%rd78, %rd28, %rd14;
-	add.s64 	%rd30, %rd16, %rd78;
+	add.s64 	%rd21, %rd8, %rd105;
+	setp.ge.u64 	%p9, %rd21, %rd104;
+	mov.u32 	%r46, 0;
+	mov.u64 	%rd106, %rd51;
+	mov.pred 	%p36, %p8;
+	@%p9 bra 	$L__BB1_7;
+	add.s64 	%rd57, %rd21, %rd11;
+	mul.lo.s64 	%rd58, %rd57, %rd12;
+	add.s64 	%rd56, %rd13, %rd58;
 	// begin inline asm
-	ld.acquire.gpu.global.b64 %rd74, [%rd29];
+	ld.acquire.gpu.global.b64 %rd106, [%rd56];
 	// end inline asm
-	shr.u64 	%rd79, %rd74, 32;
-	and.b64  	%rd118, %rd79, 255;
-	shl.b64 	%rd80, %rd118, 32;
-	and.b64  	%rd81, %rd28, 4294967295;
-	or.b64  	%rd82, %rd80, %rd17;
-	or.b64  	%rd83, %rd82, %rd81;
-	or.b64  	%rd84, %rd83, -9223372036854775808;
-	setp.ne.s64 	%p8, %rd74, %rd84;
-	add.s64 	%rd85, %rd118, -1;
-	setp.ge.u64 	%p9, %rd85, %rd18;
-	or.pred  	%p10, %p9, %p8;
-	mov.u64 	%rd116, %rd113;
-	mov.u64 	%rd117, %rd114;
-	@%p10 bra 	$L__BB1_11;
-	bra.uni 	$L__BB1_7;
-$L__BB1_11:
-	mov.u64 	%rd101, 0;
-	// begin inline asm
-	st.global.u64 [%rd30], %rd101;
-	// end inline asm
-	setp.eq.s64 	%p16, %rd74, 0;
-	mov.pred 	%p24, %p6;
-	@%p16 bra 	$L__BB1_13;
-	setp.lt.s64 	%p18, %rd74, 0;
-	bfe.u64 	%rd104, %rd74, 44, 4;
-	setp.ne.s64 	%p19, %rd104, %rd111;
-	selp.b64 	%rd105, 32, 40, %p19;
-	selp.b64 	%rd106, %rd105, 40, %p18;
-	add.s64 	%rd102, %rd106, %rd45;
-	mov.u64 	%rd103, 1;
-	// begin inline asm
-	red.relaxed.gpu.global.add.u64 [%rd102], %rd103;
-	// end inline asm
-	mov.pred 	%p24, %p6;
-	bra.uni 	$L__BB1_13;
+	shr.u64 	%rd59, %rd106, 32;
+	and.b64  	%rd60, %rd59, 255;
+	shl.b64 	%rd61, %rd60, 32;
+	and.b64  	%rd62, %rd21, 4294967295;
+	or.b64  	%rd63, %rd61, %rd14;
+	or.b64  	%rd64, %rd63, %rd62;
+	or.b64  	%rd65, %rd64, -9223372036854775808;
+	setp.eq.s64 	%p10, %rd106, %rd65;
+	add.s64 	%rd66, %rd60, -1;
+	setp.lt.u64 	%p11, %rd66, %rd15;
+	and.pred  	%p36, %p11, %p10;
+	cvt.u32.u64 	%r36, %rd60;
+	selp.b32 	%r46, %r36, 0, %p36;
 $L__BB1_7:
+	vote.sync.ballot.b32 	%r10, %p36, %r4;
+	bar.warp.sync 	%r4;
+	setp.eq.s32 	%p13, %r10, 0;
+	or.pred  	%p14, %p13, %p12;
+	@%p14 bra 	$L__BB1_15;
+	bra.uni 	$L__BB1_8;
+$L__BB1_15:
+	bar.warp.sync 	%r4;
+	mov.pred 	%p37, %p8;
+	@%p9 bra 	$L__BB1_22;
+	mul.lo.s64 	%rd79, %rd21, %rd12;
+	add.s64 	%rd25, %rd16, %rd79;
+	@!%p36 bra 	$L__BB1_20;
+	bra.uni 	$L__BB1_17;
+$L__BB1_17:
+	add.s64 	%rd91, %rd21, %rd11;
+	mul.lo.s64 	%rd92, %rd91, %rd12;
+	add.s64 	%rd88, %rd13, %rd92;
+	mov.u64 	%rd90, 0;
 	// begin inline asm
-	ld.global.u64 %rd86, [%rd116];
+	atom.relaxed.gpu.global.cas.b64 %rd87, [%rd88], %rd106, %rd90;
 	// end inline asm
+	setp.ne.s64 	%p29, %rd87, %rd106;
+	@%p29 bra 	$L__BB1_19;
 	// begin inline asm
-	st.global.u64 [%rd117], %rd86;
+	st.global.u64 [%rd25], %rd106;
 	// end inline asm
-	add.s64 	%rd118, %rd118, -1;
-	add.s64 	%rd117, %rd117, 8;
-	add.s64 	%rd116, %rd116, 8;
-	setp.eq.s64 	%p11, %rd118, 0;
-	@%p11 bra 	$L__BB1_8;
-	bra.uni 	$L__BB1_7;
+	mov.pred 	%p37, %p31;
+	bra.uni 	$L__BB1_22;
 $L__BB1_8:
-	mov.u64 	%rd93, 0;
-	// begin inline asm
-	atom.relaxed.gpu.global.cas.b64 %rd90, [%rd29], %rd74, %rd93;
-	// end inline asm
-	setp.eq.s64 	%p12, %rd90, %rd74;
-	@%p12 bra 	$L__BB1_9;
-	bra.uni 	$L__BB1_10;
-$L__BB1_9:
-	// begin inline asm
-	st.global.u64 [%rd30], %rd74;
-	// end inline asm
-	mov.pred 	%p24, %p14;
-	bra.uni 	$L__BB1_13;
-$L__BB1_10:
-	// begin inline asm
-	st.global.u64 [%rd30], %rd93;
-	// end inline asm
-	mov.u64 	%rd97, 1;
-	// begin inline asm
-	red.relaxed.gpu.global.add.u64 [%rd96], %rd97;
-	// end inline asm
-	mov.pred 	%p24, %p6;
-$L__BB1_13:
-	vote.sync.ballot.b32 	%r24, %p24, %r3;
-	setp.ne.s32 	%p21, %r24, 0;
-	and.pred  	%p22, %p20, %p21;
-	@!%p22 bra 	$L__BB1_15;
-	bra.uni 	$L__BB1_14;
+	sub.s64 	%rd22, %rd21, %rd10;
+	mov.u32 	%r37, 0;
+	mov.u32 	%r47, %r37;
+	bra.uni 	$L__BB1_9;
 $L__BB1_14:
-	popc.b32 	%r25, %r24;
-	cvt.u64.u32 	%rd108, %r25;
-	// begin inline asm
-	red.relaxed.gpu.global.add.u64 [%rd107], %rd108;
-	// end inline asm
-	// begin inline asm
-	red.relaxed.gpu.global.add.u64 [%rd109], %rd108;
-	// end inline asm
+	add.s32 	%r47, %r47, %r3;
+	setp.lt.u32 	%p21, %r47, %r7;
+	@%p21 bra 	$L__BB1_9;
 	bra.uni 	$L__BB1_15;
-$L__BB1_16:
+$L__BB1_9:
+	add.s32 	%r12, %r5, %r47;
+	setp.ge.u32 	%p15, %r12, %r7;
+	mov.u32 	%r48, %r37;
+	@%p15 bra 	$L__BB1_11;
+	div.u32 	%r48, %r12, %r6;
+$L__BB1_11:
+	shfl.sync.idx.b32	%r15, %r46, %r48, 31, %r4;
+	@%p15 bra 	$L__BB1_14;
+	rem.u32 	%r16, %r12, %r6;
+	shr.u32 	%r39, %r10, %r48;
+	and.b32  	%r40, %r39, 1;
+	setp.eq.b32 	%p17, %r40, 1;
+	not.pred 	%p18, %p17;
+	setp.ge.u32 	%p19, %r16, %r15;
+	or.pred  	%p20, %p18, %p19;
+	@%p20 bra 	$L__BB1_14;
+	cvt.u64.u32 	%rd71, %r48;
+	add.s64 	%rd72, %rd22, %rd71;
+	mul.lo.s64 	%rd73, %rd72, %rd12;
+	shl.b32 	%r41, %r16, 3;
+	add.s32 	%r42, %r41, 8;
+	cvt.u64.u32 	%rd74, %r42;
+	add.s64 	%rd75, %rd16, %rd73;
+	add.s64 	%rd69, %rd75, %rd74;
+	add.s64 	%rd76, %rd72, %rd11;
+	mul.lo.s64 	%rd77, %rd76, %rd12;
+	add.s64 	%rd78, %rd13, %rd77;
+	add.s64 	%rd68, %rd78, %rd74;
+	// begin inline asm
+	ld.global.u64 %rd70, [%rd68];
+	// end inline asm
+	// begin inline asm
+	st.global.u64 [%rd69], %rd70;
+	// end inline asm
+	bra.uni 	$L__BB1_14;
+$L__BB1_20:
+	mov.u64 	%rd81, 0;
+	// begin inline asm
+	st.global.u64 [%rd25], %rd81;
+	// end inline asm
+	setp.eq.s64 	%p25, %rd106, 0;
+	mov.pred 	%p37, %p8;
+	@%p25 bra 	$L__BB1_22;
+	setp.lt.s64 	%p27, %rd106, 0;
+	bfe.u64 	%rd84, %rd106, 44, 4;
+	setp.ne.s64 	%p28, %rd84, %rd103;
+	selp.b64 	%rd85, 32, 40, %p28;
+	selp.b64 	%rd86, %rd85, 40, %p27;
+	add.s64 	%rd82, %rd86, %rd30;
+	mov.u64 	%rd83, 1;
+	// begin inline asm
+	red.relaxed.gpu.global.add.u64 [%rd82], %rd83;
+	// end inline asm
+	mov.pred 	%p37, %p8;
+	bra.uni 	$L__BB1_22;
+$L__BB1_19:
+	// begin inline asm
+	st.global.u64 [%rd25], %rd90;
+	// end inline asm
+	mov.u64 	%rd96, 1;
+	// begin inline asm
+	red.relaxed.gpu.global.add.u64 [%rd95], %rd96;
+	// end inline asm
+	mov.pred 	%p37, %p8;
+$L__BB1_22:
+	vote.sync.ballot.b32 	%r43, %p37, %r4;
+	setp.ne.s32 	%p33, %r43, 0;
+	and.pred  	%p34, %p32, %p33;
+	@!%p34 bra 	$L__BB1_24;
+	bra.uni 	$L__BB1_23;
+$L__BB1_23:
+	popc.b32 	%r44, %r43;
+	cvt.u64.u32 	%rd100, %r44;
+	// begin inline asm
+	red.relaxed.gpu.global.add.u64 [%rd99], %rd100;
+	// end inline asm
+	// begin inline asm
+	red.relaxed.gpu.global.add.u64 [%rd101], %rd100;
+	// end inline asm
+	bra.uni 	$L__BB1_24;
+$L__BB1_25:
 	ret;
 
 }
@@ -5154,217 +5192,255 @@ $L__BB0_38:
 )
 .maxntid 256, 1, 1
 {
-	.reg .pred 	%p<25>;
-	.reg .b32 	%r<27>;
-	.reg .b64 	%rd<119>;
+	.reg .pred 	%p<38>;
+	.reg .b32 	%r<49>;
+	.reg .b64 	%rd<107>;
 
-	ld.param.u64 	%rd43, [bpftime_rec_scan_param_3];
-	ld.param.u64 	%rd46, [bpftime_rec_scan_param_0];
+	ld.param.u64 	%rd28, [bpftime_rec_scan_param_3];
+	ld.param.u64 	%rd31, [bpftime_rec_scan_param_0];
 	// begin inline asm
-	cvta.to.global.u64 %rd45, %rd46;
+	cvta.to.global.u64 %rd30, %rd31;
 	// end inline asm
-	ld.param.u64 	%rd48, [bpftime_rec_scan_param_1];
+	ld.param.u64 	%rd33, [bpftime_rec_scan_param_1];
 	// begin inline asm
-	cvta.to.global.u64 %rd47, %rd48;
+	cvta.to.global.u64 %rd32, %rd33;
 	// end inline asm
-	ld.param.u64 	%rd52, [bpftime_rec_scan_param_2];
-	add.s64 	%rd50, %rd45, 344;
+	ld.param.u64 	%rd37, [bpftime_rec_scan_param_2];
+	add.s64 	%rd35, %rd30, 344;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd49, [%rd50];
+	ld.relaxed.gpu.global.b64 %rd34, [%rd35];
 	// end inline asm
-	setp.ne.s64 	%p2, %rd49, %rd52;
-	mov.u64 	%rd111, 0;
-	mov.u32 	%r26, 0;
-	mov.u64 	%rd112, %rd111;
-	@%p2 bra 	$L__BB1_3;
-	add.s64 	%rd54, %rd45, 352;
+	setp.ne.s64 	%p4, %rd34, %rd37;
+	mov.u64 	%rd103, 0;
+	mov.u32 	%r45, 0;
+	mov.u64 	%rd104, %rd103;
+	@%p4 bra 	$L__BB1_3;
+	add.s64 	%rd39, %rd30, 352;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd53, [%rd54];
+	ld.relaxed.gpu.global.b64 %rd38, [%rd39];
 	// end inline asm
-	setp.eq.s64 	%p3, %rd53, 0;
-	mov.u64 	%rd112, %rd111;
-	@%p3 bra 	$L__BB1_3;
-	add.s64 	%rd57, %rd45, 360;
+	setp.eq.s64 	%p5, %rd38, 0;
+	mov.u64 	%rd104, %rd103;
+	@%p5 bra 	$L__BB1_3;
+	add.s64 	%rd42, %rd30, 360;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd56, [%rd57];
+	ld.relaxed.gpu.global.b64 %rd41, [%rd42];
 	// end inline asm
-	cvt.u32.u64 	%r7, %rd56;
-	and.b32  	%r26, %r7, 1;
-	shl.b32 	%r8, %r26, 3;
-	or.b32  	%r9, %r8, 304;
-	cvt.u64.u32 	%rd62, %r9;
-	add.s64 	%rd59, %rd45, %rd62;
+	cvt.u32.u64 	%r20, %rd41;
+	and.b32  	%r45, %r20, 1;
+	shl.b32 	%r21, %r45, 3;
+	or.b32  	%r22, %r21, 304;
+	cvt.u64.u32 	%rd47, %r22;
+	add.s64 	%rd44, %rd30, %rd47;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd58, [%rd59];
+	ld.relaxed.gpu.global.b64 %rd43, [%rd44];
 	// end inline asm
-	min.u64 	%rd112, %rd58, %rd43;
-	or.b32  	%r10, %r8, 288;
-	cvt.u64.u32 	%rd63, %r10;
-	add.s64 	%rd61, %rd45, %rd63;
+	min.u64 	%rd104, %rd43, %rd28;
+	or.b32  	%r23, %r21, 288;
+	cvt.u64.u32 	%rd48, %r23;
+	add.s64 	%rd46, %rd30, %rd48;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd60, [%rd61];
+	ld.relaxed.gpu.global.b64 %rd45, [%rd46];
 	// end inline asm
-	and.b64  	%rd111, %rd60, 15;
+	and.b64  	%rd103, %rd45, 15;
 $L__BB1_3:
-	setp.eq.s64 	%p5, %rd112, 0;
-	@%p5 bra 	$L__BB1_16;
-	ld.param.u64 	%rd44, [bpftime_rec_scan_param_4];
-	mov.u32 	%r11, %nctaid.x;
-	cvt.u64.u32 	%rd7, %r11;
-	mov.u32 	%r12, %ntid.x;
-	cvt.u64.u32 	%rd8, %r12;
-	mul.wide.u32 	%rd9, %r11, %r12;
-	mov.u32 	%r13, %ctaid.x;
-	mul.wide.u32 	%rd10, %r13, %r12;
-	mov.u32 	%r14, %tid.x;
-	cvt.u64.u32 	%rd11, %r14;
-	add.s64 	%rd12, %rd10, %rd11;
-	and.b32  	%r15, %r14, -32;
-	sub.s32 	%r16, %r12, %r15;
-	min.u32 	%r17, %r16, 32;
-	setp.gt.u32 	%p4, %r16, 31;
-	mov.u32 	%r18, -1;
-	shl.b32 	%r19, %r18, %r17;
-	not.b32 	%r20, %r19;
-	selp.b32 	%r3, -1, %r20, %p4;
-	cvt.u32.u64 	%r21, %rd11;
-	cvt.u64.u32 	%rd65, %r26;
-	mul.lo.s64 	%rd13, %rd65, %rd43;
-	add.s64 	%rd14, %rd44, 8;
-	add.s64 	%rd15, %rd45, 16896;
-	add.s64 	%rd16, %rd47, 704;
-	shl.b64 	%rd17, %rd111, 44;
-	shr.u64 	%rd18, %rd44, 3;
-	add.s64 	%rd96, %rd45, 24;
-	and.b32  	%r4, %r21, 31;
-	shl.b32 	%r22, %r26, 3;
-	or.b32  	%r23, %r22, 448;
-	cvt.u64.u32 	%rd66, %r23;
-	add.s64 	%rd107, %rd45, %rd66;
-	add.s64 	%rd109, %rd45, 464;
-	mul.lo.s64 	%rd67, %rd12, %rd14;
-	add.s64 	%rd68, %rd47, %rd67;
-	add.s64 	%rd114, %rd68, 712;
-	mul.lo.s64 	%rd69, %rd14, %rd7;
-	mul.lo.s64 	%rd23, %rd69, %rd8;
-	add.s64 	%rd70, %rd13, %rd10;
-	add.s64 	%rd71, %rd70, %rd11;
-	mul.lo.s64 	%rd72, %rd71, %rd14;
-	add.s64 	%rd73, %rd45, %rd72;
-	add.s64 	%rd113, %rd73, 16904;
-	mov.u64 	%rd115, 0;
-	mov.pred 	%p6, 0;
-	mov.pred 	%p14, -1;
-	setp.eq.s32 	%p20, %r4, 0;
+	setp.eq.s64 	%p7, %rd104, 0;
+	@%p7 bra 	$L__BB1_25;
+	ld.param.u64 	%rd29, [bpftime_rec_scan_param_4];
+	mov.u32 	%r24, %nctaid.x;
+	mov.u32 	%r25, %ntid.x;
+	mul.wide.u32 	%rd7, %r24, %r25;
+	mov.u32 	%r26, %ctaid.x;
+	mul.wide.u32 	%rd49, %r26, %r25;
+	mov.u32 	%r27, %tid.x;
+	cvt.u64.u32 	%rd50, %r27;
+	add.s64 	%rd8, %rd49, %rd50;
+	and.b32  	%r28, %r27, -32;
+	sub.s32 	%r29, %r25, %r28;
+	min.u32 	%r3, %r29, 32;
+	setp.gt.u32 	%p6, %r29, 31;
+	mov.u32 	%r30, -1;
+	shl.b32 	%r31, %r30, %r3;
+	not.b32 	%r32, %r31;
+	selp.b32 	%r4, -1, %r32, %p6;
+	and.b32  	%r5, %r27, 31;
+	shr.u64 	%rd9, %rd29, 3;
+	cvt.u32.u64 	%r6, %rd9;
+	cvt.u64.u32 	%rd10, %r5;
+	cvt.u64.u32 	%rd52, %r45;
+	mul.lo.s64 	%rd11, %rd52, %rd28;
+	add.s64 	%rd12, %rd29, 8;
+	add.s64 	%rd13, %rd30, 16896;
+	shl.b64 	%rd14, %rd103, 44;
+	and.b64  	%rd15, %rd9, 4294967295;
+	mul.lo.s32 	%r7, %r3, %r6;
+	add.s64 	%rd16, %rd32, 704;
+	add.s64 	%rd95, %rd30, 24;
+	shl.b32 	%r33, %r45, 3;
+	or.b32  	%r34, %r33, 448;
+	cvt.u64.u32 	%rd53, %r34;
+	add.s64 	%rd99, %rd30, %rd53;
+	add.s64 	%rd101, %rd30, 464;
+	mov.u64 	%rd51, 0;
+	mov.pred 	%p8, 0;
+	setp.eq.s32 	%p12, %r7, 0;
+	mov.pred 	%p31, -1;
+	setp.eq.s32 	%p32, %r5, 0;
+	mov.u64 	%rd105, %rd51;
 	bra.uni 	$L__BB1_5;
-$L__BB1_15:
-	add.s64 	%rd115, %rd115, %rd9;
-	add.s64 	%rd114, %rd114, %rd23;
-	add.s64 	%rd113, %rd113, %rd23;
-	setp.lt.u64 	%p23, %rd115, %rd112;
-	@%p23 bra 	$L__BB1_5;
-	bra.uni 	$L__BB1_16;
+$L__BB1_24:
+	add.s64 	%rd105, %rd105, %rd7;
+	setp.lt.u64 	%p35, %rd105, %rd104;
+	@%p35 bra 	$L__BB1_5;
+	bra.uni 	$L__BB1_25;
 $L__BB1_5:
-	add.s64 	%rd28, %rd12, %rd115;
-	setp.ge.u64 	%p7, %rd28, %rd112;
-	mov.pred 	%p24, %p6;
-	@%p7 bra 	$L__BB1_13;
-	add.s64 	%rd76, %rd28, %rd13;
-	mul.lo.s64 	%rd77, %rd76, %rd14;
-	add.s64 	%rd29, %rd15, %rd77;
-	mul.lo.s64 	%rd78, %rd28, %rd14;
-	add.s64 	%rd30, %rd16, %rd78;
+	add.s64 	%rd21, %rd8, %rd105;
+	setp.ge.u64 	%p9, %rd21, %rd104;
+	mov.u32 	%r46, 0;
+	mov.u64 	%rd106, %rd51;
+	mov.pred 	%p36, %p8;
+	@%p9 bra 	$L__BB1_7;
+	add.s64 	%rd57, %rd21, %rd11;
+	mul.lo.s64 	%rd58, %rd57, %rd12;
+	add.s64 	%rd56, %rd13, %rd58;
 	// begin inline asm
-	ld.acquire.gpu.global.b64 %rd74, [%rd29];
+	ld.acquire.gpu.global.b64 %rd106, [%rd56];
 	// end inline asm
-	shr.u64 	%rd79, %rd74, 32;
-	and.b64  	%rd118, %rd79, 255;
-	shl.b64 	%rd80, %rd118, 32;
-	and.b64  	%rd81, %rd28, 4294967295;
-	or.b64  	%rd82, %rd80, %rd17;
-	or.b64  	%rd83, %rd82, %rd81;
-	or.b64  	%rd84, %rd83, -9223372036854775808;
-	setp.ne.s64 	%p8, %rd74, %rd84;
-	add.s64 	%rd85, %rd118, -1;
-	setp.ge.u64 	%p9, %rd85, %rd18;
-	or.pred  	%p10, %p9, %p8;
-	mov.u64 	%rd116, %rd113;
-	mov.u64 	%rd117, %rd114;
-	@%p10 bra 	$L__BB1_11;
-	bra.uni 	$L__BB1_7;
-$L__BB1_11:
-	mov.u64 	%rd101, 0;
-	// begin inline asm
-	st.global.u64 [%rd30], %rd101;
-	// end inline asm
-	setp.eq.s64 	%p16, %rd74, 0;
-	mov.pred 	%p24, %p6;
-	@%p16 bra 	$L__BB1_13;
-	setp.lt.s64 	%p18, %rd74, 0;
-	bfe.u64 	%rd104, %rd74, 44, 4;
-	setp.ne.s64 	%p19, %rd104, %rd111;
-	selp.b64 	%rd105, 32, 40, %p19;
-	selp.b64 	%rd106, %rd105, 40, %p18;
-	add.s64 	%rd102, %rd106, %rd45;
-	mov.u64 	%rd103, 1;
-	// begin inline asm
-	red.relaxed.gpu.global.add.u64 [%rd102], %rd103;
-	// end inline asm
-	mov.pred 	%p24, %p6;
-	bra.uni 	$L__BB1_13;
+	shr.u64 	%rd59, %rd106, 32;
+	and.b64  	%rd60, %rd59, 255;
+	shl.b64 	%rd61, %rd60, 32;
+	and.b64  	%rd62, %rd21, 4294967295;
+	or.b64  	%rd63, %rd61, %rd14;
+	or.b64  	%rd64, %rd63, %rd62;
+	or.b64  	%rd65, %rd64, -9223372036854775808;
+	setp.eq.s64 	%p10, %rd106, %rd65;
+	add.s64 	%rd66, %rd60, -1;
+	setp.lt.u64 	%p11, %rd66, %rd15;
+	and.pred  	%p36, %p11, %p10;
+	cvt.u32.u64 	%r36, %rd60;
+	selp.b32 	%r46, %r36, 0, %p36;
 $L__BB1_7:
+	vote.sync.ballot.b32 	%r10, %p36, %r4;
+	bar.warp.sync 	%r4;
+	setp.eq.s32 	%p13, %r10, 0;
+	or.pred  	%p14, %p13, %p12;
+	@%p14 bra 	$L__BB1_15;
+	bra.uni 	$L__BB1_8;
+$L__BB1_15:
+	bar.warp.sync 	%r4;
+	mov.pred 	%p37, %p8;
+	@%p9 bra 	$L__BB1_22;
+	mul.lo.s64 	%rd79, %rd21, %rd12;
+	add.s64 	%rd25, %rd16, %rd79;
+	@!%p36 bra 	$L__BB1_20;
+	bra.uni 	$L__BB1_17;
+$L__BB1_17:
+	add.s64 	%rd91, %rd21, %rd11;
+	mul.lo.s64 	%rd92, %rd91, %rd12;
+	add.s64 	%rd88, %rd13, %rd92;
+	mov.u64 	%rd90, 0;
 	// begin inline asm
-	ld.global.u64 %rd86, [%rd116];
+	atom.relaxed.gpu.global.cas.b64 %rd87, [%rd88], %rd106, %rd90;
 	// end inline asm
+	setp.ne.s64 	%p29, %rd87, %rd106;
+	@%p29 bra 	$L__BB1_19;
 	// begin inline asm
-	st.global.u64 [%rd117], %rd86;
+	st.global.u64 [%rd25], %rd106;
 	// end inline asm
-	add.s64 	%rd118, %rd118, -1;
-	add.s64 	%rd117, %rd117, 8;
-	add.s64 	%rd116, %rd116, 8;
-	setp.eq.s64 	%p11, %rd118, 0;
-	@%p11 bra 	$L__BB1_8;
-	bra.uni 	$L__BB1_7;
+	mov.pred 	%p37, %p31;
+	bra.uni 	$L__BB1_22;
 $L__BB1_8:
-	mov.u64 	%rd93, 0;
-	// begin inline asm
-	atom.relaxed.gpu.global.cas.b64 %rd90, [%rd29], %rd74, %rd93;
-	// end inline asm
-	setp.eq.s64 	%p12, %rd90, %rd74;
-	@%p12 bra 	$L__BB1_9;
-	bra.uni 	$L__BB1_10;
-$L__BB1_9:
-	// begin inline asm
-	st.global.u64 [%rd30], %rd74;
-	// end inline asm
-	mov.pred 	%p24, %p14;
-	bra.uni 	$L__BB1_13;
-$L__BB1_10:
-	// begin inline asm
-	st.global.u64 [%rd30], %rd93;
-	// end inline asm
-	mov.u64 	%rd97, 1;
-	// begin inline asm
-	red.relaxed.gpu.global.add.u64 [%rd96], %rd97;
-	// end inline asm
-	mov.pred 	%p24, %p6;
-$L__BB1_13:
-	vote.sync.ballot.b32 	%r24, %p24, %r3;
-	setp.ne.s32 	%p21, %r24, 0;
-	and.pred  	%p22, %p20, %p21;
-	@!%p22 bra 	$L__BB1_15;
-	bra.uni 	$L__BB1_14;
+	sub.s64 	%rd22, %rd21, %rd10;
+	mov.u32 	%r37, 0;
+	mov.u32 	%r47, %r37;
+	bra.uni 	$L__BB1_9;
 $L__BB1_14:
-	popc.b32 	%r25, %r24;
-	cvt.u64.u32 	%rd108, %r25;
-	// begin inline asm
-	red.relaxed.gpu.global.add.u64 [%rd107], %rd108;
-	// end inline asm
-	// begin inline asm
-	red.relaxed.gpu.global.add.u64 [%rd109], %rd108;
-	// end inline asm
+	add.s32 	%r47, %r47, %r3;
+	setp.lt.u32 	%p21, %r47, %r7;
+	@%p21 bra 	$L__BB1_9;
 	bra.uni 	$L__BB1_15;
-$L__BB1_16:
+$L__BB1_9:
+	add.s32 	%r12, %r5, %r47;
+	setp.ge.u32 	%p15, %r12, %r7;
+	mov.u32 	%r48, %r37;
+	@%p15 bra 	$L__BB1_11;
+	div.u32 	%r48, %r12, %r6;
+$L__BB1_11:
+	shfl.sync.idx.b32	%r15, %r46, %r48, 31, %r4;
+	@%p15 bra 	$L__BB1_14;
+	rem.u32 	%r16, %r12, %r6;
+	shr.u32 	%r39, %r10, %r48;
+	and.b32  	%r40, %r39, 1;
+	setp.eq.b32 	%p17, %r40, 1;
+	not.pred 	%p18, %p17;
+	setp.ge.u32 	%p19, %r16, %r15;
+	or.pred  	%p20, %p18, %p19;
+	@%p20 bra 	$L__BB1_14;
+	cvt.u64.u32 	%rd71, %r48;
+	add.s64 	%rd72, %rd22, %rd71;
+	mul.lo.s64 	%rd73, %rd72, %rd12;
+	shl.b32 	%r41, %r16, 3;
+	add.s32 	%r42, %r41, 8;
+	cvt.u64.u32 	%rd74, %r42;
+	add.s64 	%rd75, %rd16, %rd73;
+	add.s64 	%rd69, %rd75, %rd74;
+	add.s64 	%rd76, %rd72, %rd11;
+	mul.lo.s64 	%rd77, %rd76, %rd12;
+	add.s64 	%rd78, %rd13, %rd77;
+	add.s64 	%rd68, %rd78, %rd74;
+	// begin inline asm
+	ld.global.u64 %rd70, [%rd68];
+	// end inline asm
+	// begin inline asm
+	st.global.u64 [%rd69], %rd70;
+	// end inline asm
+	bra.uni 	$L__BB1_14;
+$L__BB1_20:
+	mov.u64 	%rd81, 0;
+	// begin inline asm
+	st.global.u64 [%rd25], %rd81;
+	// end inline asm
+	setp.eq.s64 	%p25, %rd106, 0;
+	mov.pred 	%p37, %p8;
+	@%p25 bra 	$L__BB1_22;
+	setp.lt.s64 	%p27, %rd106, 0;
+	bfe.u64 	%rd84, %rd106, 44, 4;
+	setp.ne.s64 	%p28, %rd84, %rd103;
+	selp.b64 	%rd85, 32, 40, %p28;
+	selp.b64 	%rd86, %rd85, 40, %p27;
+	add.s64 	%rd82, %rd86, %rd30;
+	mov.u64 	%rd83, 1;
+	// begin inline asm
+	red.relaxed.gpu.global.add.u64 [%rd82], %rd83;
+	// end inline asm
+	mov.pred 	%p37, %p8;
+	bra.uni 	$L__BB1_22;
+$L__BB1_19:
+	// begin inline asm
+	st.global.u64 [%rd25], %rd90;
+	// end inline asm
+	mov.u64 	%rd96, 1;
+	// begin inline asm
+	red.relaxed.gpu.global.add.u64 [%rd95], %rd96;
+	// end inline asm
+	mov.pred 	%p37, %p8;
+$L__BB1_22:
+	vote.sync.ballot.b32 	%r43, %p37, %r4;
+	setp.ne.s32 	%p33, %r43, 0;
+	and.pred  	%p34, %p32, %p33;
+	@!%p34 bra 	$L__BB1_24;
+	bra.uni 	$L__BB1_23;
+$L__BB1_23:
+	popc.b32 	%r44, %r43;
+	cvt.u64.u32 	%rd100, %r44;
+	// begin inline asm
+	red.relaxed.gpu.global.add.u64 [%rd99], %rd100;
+	// end inline asm
+	// begin inline asm
+	red.relaxed.gpu.global.add.u64 [%rd101], %rd100;
+	// end inline asm
+	bra.uni 	$L__BB1_24;
+$L__BB1_25:
 	ret;
 
 }
@@ -6019,217 +6095,255 @@ $L__BB0_37:
 )
 .maxntid 256, 1, 1
 {
-	.reg .pred 	%p<25>;
-	.reg .b32 	%r<27>;
-	.reg .b64 	%rd<119>;
+	.reg .pred 	%p<38>;
+	.reg .b32 	%r<49>;
+	.reg .b64 	%rd<107>;
 
-	ld.param.u64 	%rd43, [bpftime_rec_scan_param_3];
-	ld.param.u64 	%rd46, [bpftime_rec_scan_param_0];
+	ld.param.u64 	%rd28, [bpftime_rec_scan_param_3];
+	ld.param.u64 	%rd31, [bpftime_rec_scan_param_0];
 	// begin inline asm
-	cvta.to.global.u64 %rd45, %rd46;
+	cvta.to.global.u64 %rd30, %rd31;
 	// end inline asm
-	ld.param.u64 	%rd48, [bpftime_rec_scan_param_1];
+	ld.param.u64 	%rd33, [bpftime_rec_scan_param_1];
 	// begin inline asm
-	cvta.to.global.u64 %rd47, %rd48;
+	cvta.to.global.u64 %rd32, %rd33;
 	// end inline asm
-	ld.param.u64 	%rd52, [bpftime_rec_scan_param_2];
-	add.s64 	%rd50, %rd45, 344;
+	ld.param.u64 	%rd37, [bpftime_rec_scan_param_2];
+	add.s64 	%rd35, %rd30, 344;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd49, [%rd50];
+	ld.relaxed.gpu.global.b64 %rd34, [%rd35];
 	// end inline asm
-	setp.ne.s64 	%p2, %rd49, %rd52;
-	mov.u64 	%rd111, 0;
-	mov.u32 	%r26, 0;
-	mov.u64 	%rd112, %rd111;
-	@%p2 bra 	$L__BB1_3;
-	add.s64 	%rd54, %rd45, 352;
+	setp.ne.s64 	%p4, %rd34, %rd37;
+	mov.u64 	%rd103, 0;
+	mov.u32 	%r45, 0;
+	mov.u64 	%rd104, %rd103;
+	@%p4 bra 	$L__BB1_3;
+	add.s64 	%rd39, %rd30, 352;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd53, [%rd54];
+	ld.relaxed.gpu.global.b64 %rd38, [%rd39];
 	// end inline asm
-	setp.eq.s64 	%p3, %rd53, 0;
-	mov.u64 	%rd112, %rd111;
-	@%p3 bra 	$L__BB1_3;
-	add.s64 	%rd57, %rd45, 360;
+	setp.eq.s64 	%p5, %rd38, 0;
+	mov.u64 	%rd104, %rd103;
+	@%p5 bra 	$L__BB1_3;
+	add.s64 	%rd42, %rd30, 360;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd56, [%rd57];
+	ld.relaxed.gpu.global.b64 %rd41, [%rd42];
 	// end inline asm
-	cvt.u32.u64 	%r7, %rd56;
-	and.b32  	%r26, %r7, 1;
-	shl.b32 	%r8, %r26, 3;
-	or.b32  	%r9, %r8, 304;
-	cvt.u64.u32 	%rd62, %r9;
-	add.s64 	%rd59, %rd45, %rd62;
+	cvt.u32.u64 	%r20, %rd41;
+	and.b32  	%r45, %r20, 1;
+	shl.b32 	%r21, %r45, 3;
+	or.b32  	%r22, %r21, 304;
+	cvt.u64.u32 	%rd47, %r22;
+	add.s64 	%rd44, %rd30, %rd47;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd58, [%rd59];
+	ld.relaxed.gpu.global.b64 %rd43, [%rd44];
 	// end inline asm
-	min.u64 	%rd112, %rd58, %rd43;
-	or.b32  	%r10, %r8, 288;
-	cvt.u64.u32 	%rd63, %r10;
-	add.s64 	%rd61, %rd45, %rd63;
+	min.u64 	%rd104, %rd43, %rd28;
+	or.b32  	%r23, %r21, 288;
+	cvt.u64.u32 	%rd48, %r23;
+	add.s64 	%rd46, %rd30, %rd48;
 	// begin inline asm
-	ld.relaxed.gpu.global.b64 %rd60, [%rd61];
+	ld.relaxed.gpu.global.b64 %rd45, [%rd46];
 	// end inline asm
-	and.b64  	%rd111, %rd60, 15;
+	and.b64  	%rd103, %rd45, 15;
 $L__BB1_3:
-	setp.eq.s64 	%p5, %rd112, 0;
-	@%p5 bra 	$L__BB1_16;
-	ld.param.u64 	%rd44, [bpftime_rec_scan_param_4];
-	mov.u32 	%r11, %nctaid.x;
-	cvt.u64.u32 	%rd7, %r11;
-	mov.u32 	%r12, %ntid.x;
-	cvt.u64.u32 	%rd8, %r12;
-	mul.wide.u32 	%rd9, %r11, %r12;
-	mov.u32 	%r13, %ctaid.x;
-	mul.wide.u32 	%rd10, %r13, %r12;
-	mov.u32 	%r14, %tid.x;
-	cvt.u64.u32 	%rd11, %r14;
-	add.s64 	%rd12, %rd10, %rd11;
-	and.b32  	%r15, %r14, -32;
-	sub.s32 	%r16, %r12, %r15;
-	min.u32 	%r17, %r16, 32;
-	setp.gt.u32 	%p4, %r16, 31;
-	mov.u32 	%r18, -1;
-	shl.b32 	%r19, %r18, %r17;
-	not.b32 	%r20, %r19;
-	selp.b32 	%r3, -1, %r20, %p4;
-	cvt.u32.u64 	%r21, %rd11;
-	cvt.u64.u32 	%rd65, %r26;
-	mul.lo.s64 	%rd13, %rd65, %rd43;
-	add.s64 	%rd14, %rd44, 8;
-	add.s64 	%rd15, %rd45, 16896;
-	add.s64 	%rd16, %rd47, 704;
-	shl.b64 	%rd17, %rd111, 44;
-	shr.u64 	%rd18, %rd44, 3;
-	add.s64 	%rd96, %rd45, 24;
-	and.b32  	%r4, %r21, 31;
-	shl.b32 	%r22, %r26, 3;
-	or.b32  	%r23, %r22, 448;
-	cvt.u64.u32 	%rd66, %r23;
-	add.s64 	%rd107, %rd45, %rd66;
-	add.s64 	%rd109, %rd45, 464;
-	mul.lo.s64 	%rd67, %rd12, %rd14;
-	add.s64 	%rd68, %rd47, %rd67;
-	add.s64 	%rd114, %rd68, 712;
-	mul.lo.s64 	%rd69, %rd14, %rd7;
-	mul.lo.s64 	%rd23, %rd69, %rd8;
-	add.s64 	%rd70, %rd13, %rd10;
-	add.s64 	%rd71, %rd70, %rd11;
-	mul.lo.s64 	%rd72, %rd71, %rd14;
-	add.s64 	%rd73, %rd45, %rd72;
-	add.s64 	%rd113, %rd73, 16904;
-	mov.u64 	%rd115, 0;
-	mov.pred 	%p6, 0;
-	mov.pred 	%p14, -1;
-	setp.eq.s32 	%p20, %r4, 0;
+	setp.eq.s64 	%p7, %rd104, 0;
+	@%p7 bra 	$L__BB1_25;
+	ld.param.u64 	%rd29, [bpftime_rec_scan_param_4];
+	mov.u32 	%r24, %nctaid.x;
+	mov.u32 	%r25, %ntid.x;
+	mul.wide.u32 	%rd7, %r24, %r25;
+	mov.u32 	%r26, %ctaid.x;
+	mul.wide.u32 	%rd49, %r26, %r25;
+	mov.u32 	%r27, %tid.x;
+	cvt.u64.u32 	%rd50, %r27;
+	add.s64 	%rd8, %rd49, %rd50;
+	and.b32  	%r28, %r27, -32;
+	sub.s32 	%r29, %r25, %r28;
+	min.u32 	%r3, %r29, 32;
+	setp.gt.u32 	%p6, %r29, 31;
+	mov.u32 	%r30, -1;
+	shl.b32 	%r31, %r30, %r3;
+	not.b32 	%r32, %r31;
+	selp.b32 	%r4, -1, %r32, %p6;
+	and.b32  	%r5, %r27, 31;
+	shr.u64 	%rd9, %rd29, 3;
+	cvt.u32.u64 	%r6, %rd9;
+	cvt.u64.u32 	%rd10, %r5;
+	cvt.u64.u32 	%rd52, %r45;
+	mul.lo.s64 	%rd11, %rd52, %rd28;
+	add.s64 	%rd12, %rd29, 8;
+	add.s64 	%rd13, %rd30, 16896;
+	shl.b64 	%rd14, %rd103, 44;
+	and.b64  	%rd15, %rd9, 4294967295;
+	mul.lo.s32 	%r7, %r3, %r6;
+	add.s64 	%rd16, %rd32, 704;
+	add.s64 	%rd95, %rd30, 24;
+	shl.b32 	%r33, %r45, 3;
+	or.b32  	%r34, %r33, 448;
+	cvt.u64.u32 	%rd53, %r34;
+	add.s64 	%rd99, %rd30, %rd53;
+	add.s64 	%rd101, %rd30, 464;
+	mov.u64 	%rd51, 0;
+	mov.pred 	%p8, 0;
+	setp.eq.s32 	%p12, %r7, 0;
+	mov.pred 	%p31, -1;
+	setp.eq.s32 	%p32, %r5, 0;
+	mov.u64 	%rd105, %rd51;
 	bra.uni 	$L__BB1_5;
-$L__BB1_15:
-	add.s64 	%rd115, %rd115, %rd9;
-	add.s64 	%rd114, %rd114, %rd23;
-	add.s64 	%rd113, %rd113, %rd23;
-	setp.lt.u64 	%p23, %rd115, %rd112;
-	@%p23 bra 	$L__BB1_5;
-	bra.uni 	$L__BB1_16;
+$L__BB1_24:
+	add.s64 	%rd105, %rd105, %rd7;
+	setp.lt.u64 	%p35, %rd105, %rd104;
+	@%p35 bra 	$L__BB1_5;
+	bra.uni 	$L__BB1_25;
 $L__BB1_5:
-	add.s64 	%rd28, %rd12, %rd115;
-	setp.ge.u64 	%p7, %rd28, %rd112;
-	mov.pred 	%p24, %p6;
-	@%p7 bra 	$L__BB1_13;
-	add.s64 	%rd76, %rd28, %rd13;
-	mul.lo.s64 	%rd77, %rd76, %rd14;
-	add.s64 	%rd29, %rd15, %rd77;
-	mul.lo.s64 	%rd78, %rd28, %rd14;
-	add.s64 	%rd30, %rd16, %rd78;
+	add.s64 	%rd21, %rd8, %rd105;
+	setp.ge.u64 	%p9, %rd21, %rd104;
+	mov.u32 	%r46, 0;
+	mov.u64 	%rd106, %rd51;
+	mov.pred 	%p36, %p8;
+	@%p9 bra 	$L__BB1_7;
+	add.s64 	%rd57, %rd21, %rd11;
+	mul.lo.s64 	%rd58, %rd57, %rd12;
+	add.s64 	%rd56, %rd13, %rd58;
 	// begin inline asm
-	ld.acquire.gpu.global.b64 %rd74, [%rd29];
+	ld.acquire.gpu.global.b64 %rd106, [%rd56];
 	// end inline asm
-	shr.u64 	%rd79, %rd74, 32;
-	and.b64  	%rd118, %rd79, 255;
-	shl.b64 	%rd80, %rd118, 32;
-	and.b64  	%rd81, %rd28, 4294967295;
-	or.b64  	%rd82, %rd80, %rd17;
-	or.b64  	%rd83, %rd82, %rd81;
-	or.b64  	%rd84, %rd83, -9223372036854775808;
-	setp.ne.s64 	%p8, %rd74, %rd84;
-	add.s64 	%rd85, %rd118, -1;
-	setp.ge.u64 	%p9, %rd85, %rd18;
-	or.pred  	%p10, %p9, %p8;
-	mov.u64 	%rd116, %rd113;
-	mov.u64 	%rd117, %rd114;
-	@%p10 bra 	$L__BB1_11;
-	bra.uni 	$L__BB1_7;
-$L__BB1_11:
-	mov.u64 	%rd101, 0;
-	// begin inline asm
-	st.global.u64 [%rd30], %rd101;
-	// end inline asm
-	setp.eq.s64 	%p16, %rd74, 0;
-	mov.pred 	%p24, %p6;
-	@%p16 bra 	$L__BB1_13;
-	setp.lt.s64 	%p18, %rd74, 0;
-	bfe.u64 	%rd104, %rd74, 44, 4;
-	setp.ne.s64 	%p19, %rd104, %rd111;
-	selp.b64 	%rd105, 32, 40, %p19;
-	selp.b64 	%rd106, %rd105, 40, %p18;
-	add.s64 	%rd102, %rd106, %rd45;
-	mov.u64 	%rd103, 1;
-	// begin inline asm
-	red.relaxed.gpu.global.add.u64 [%rd102], %rd103;
-	// end inline asm
-	mov.pred 	%p24, %p6;
-	bra.uni 	$L__BB1_13;
+	shr.u64 	%rd59, %rd106, 32;
+	and.b64  	%rd60, %rd59, 255;
+	shl.b64 	%rd61, %rd60, 32;
+	and.b64  	%rd62, %rd21, 4294967295;
+	or.b64  	%rd63, %rd61, %rd14;
+	or.b64  	%rd64, %rd63, %rd62;
+	or.b64  	%rd65, %rd64, -9223372036854775808;
+	setp.eq.s64 	%p10, %rd106, %rd65;
+	add.s64 	%rd66, %rd60, -1;
+	setp.lt.u64 	%p11, %rd66, %rd15;
+	and.pred  	%p36, %p11, %p10;
+	cvt.u32.u64 	%r36, %rd60;
+	selp.b32 	%r46, %r36, 0, %p36;
 $L__BB1_7:
+	vote.sync.ballot.b32 	%r10, %p36, %r4;
+	bar.warp.sync 	%r4;
+	setp.eq.s32 	%p13, %r10, 0;
+	or.pred  	%p14, %p13, %p12;
+	@%p14 bra 	$L__BB1_15;
+	bra.uni 	$L__BB1_8;
+$L__BB1_15:
+	bar.warp.sync 	%r4;
+	mov.pred 	%p37, %p8;
+	@%p9 bra 	$L__BB1_22;
+	mul.lo.s64 	%rd79, %rd21, %rd12;
+	add.s64 	%rd25, %rd16, %rd79;
+	@!%p36 bra 	$L__BB1_20;
+	bra.uni 	$L__BB1_17;
+$L__BB1_17:
+	add.s64 	%rd91, %rd21, %rd11;
+	mul.lo.s64 	%rd92, %rd91, %rd12;
+	add.s64 	%rd88, %rd13, %rd92;
+	mov.u64 	%rd90, 0;
 	// begin inline asm
-	ld.global.u64 %rd86, [%rd116];
+	atom.relaxed.gpu.global.cas.b64 %rd87, [%rd88], %rd106, %rd90;
 	// end inline asm
+	setp.ne.s64 	%p29, %rd87, %rd106;
+	@%p29 bra 	$L__BB1_19;
 	// begin inline asm
-	st.global.u64 [%rd117], %rd86;
+	st.global.u64 [%rd25], %rd106;
 	// end inline asm
-	add.s64 	%rd118, %rd118, -1;
-	add.s64 	%rd117, %rd117, 8;
-	add.s64 	%rd116, %rd116, 8;
-	setp.eq.s64 	%p11, %rd118, 0;
-	@%p11 bra 	$L__BB1_8;
-	bra.uni 	$L__BB1_7;
+	mov.pred 	%p37, %p31;
+	bra.uni 	$L__BB1_22;
 $L__BB1_8:
-	mov.u64 	%rd93, 0;
-	// begin inline asm
-	atom.relaxed.gpu.global.cas.b64 %rd90, [%rd29], %rd74, %rd93;
-	// end inline asm
-	setp.eq.s64 	%p12, %rd90, %rd74;
-	@%p12 bra 	$L__BB1_9;
-	bra.uni 	$L__BB1_10;
-$L__BB1_9:
-	// begin inline asm
-	st.global.u64 [%rd30], %rd74;
-	// end inline asm
-	mov.pred 	%p24, %p14;
-	bra.uni 	$L__BB1_13;
-$L__BB1_10:
-	// begin inline asm
-	st.global.u64 [%rd30], %rd93;
-	// end inline asm
-	mov.u64 	%rd97, 1;
-	// begin inline asm
-	red.relaxed.gpu.global.add.u64 [%rd96], %rd97;
-	// end inline asm
-	mov.pred 	%p24, %p6;
-$L__BB1_13:
-	vote.sync.ballot.b32 	%r24, %p24, %r3;
-	setp.ne.s32 	%p21, %r24, 0;
-	and.pred  	%p22, %p20, %p21;
-	@!%p22 bra 	$L__BB1_15;
-	bra.uni 	$L__BB1_14;
+	sub.s64 	%rd22, %rd21, %rd10;
+	mov.u32 	%r37, 0;
+	mov.u32 	%r47, %r37;
+	bra.uni 	$L__BB1_9;
 $L__BB1_14:
-	popc.b32 	%r25, %r24;
-	cvt.u64.u32 	%rd108, %r25;
-	// begin inline asm
-	red.relaxed.gpu.global.add.u64 [%rd107], %rd108;
-	// end inline asm
-	// begin inline asm
-	red.relaxed.gpu.global.add.u64 [%rd109], %rd108;
-	// end inline asm
+	add.s32 	%r47, %r47, %r3;
+	setp.lt.u32 	%p21, %r47, %r7;
+	@%p21 bra 	$L__BB1_9;
 	bra.uni 	$L__BB1_15;
-$L__BB1_16:
+$L__BB1_9:
+	add.s32 	%r12, %r5, %r47;
+	setp.ge.u32 	%p15, %r12, %r7;
+	mov.u32 	%r48, %r37;
+	@%p15 bra 	$L__BB1_11;
+	div.u32 	%r48, %r12, %r6;
+$L__BB1_11:
+	shfl.sync.idx.b32	%r15, %r46, %r48, 31, %r4;
+	@%p15 bra 	$L__BB1_14;
+	rem.u32 	%r16, %r12, %r6;
+	shr.u32 	%r39, %r10, %r48;
+	and.b32  	%r40, %r39, 1;
+	setp.eq.b32 	%p17, %r40, 1;
+	not.pred 	%p18, %p17;
+	setp.ge.u32 	%p19, %r16, %r15;
+	or.pred  	%p20, %p18, %p19;
+	@%p20 bra 	$L__BB1_14;
+	cvt.u64.u32 	%rd71, %r48;
+	add.s64 	%rd72, %rd22, %rd71;
+	mul.lo.s64 	%rd73, %rd72, %rd12;
+	shl.b32 	%r41, %r16, 3;
+	add.s32 	%r42, %r41, 8;
+	cvt.u64.u32 	%rd74, %r42;
+	add.s64 	%rd75, %rd16, %rd73;
+	add.s64 	%rd69, %rd75, %rd74;
+	add.s64 	%rd76, %rd72, %rd11;
+	mul.lo.s64 	%rd77, %rd76, %rd12;
+	add.s64 	%rd78, %rd13, %rd77;
+	add.s64 	%rd68, %rd78, %rd74;
+	// begin inline asm
+	ld.global.u64 %rd70, [%rd68];
+	// end inline asm
+	// begin inline asm
+	st.global.u64 [%rd69], %rd70;
+	// end inline asm
+	bra.uni 	$L__BB1_14;
+$L__BB1_20:
+	mov.u64 	%rd81, 0;
+	// begin inline asm
+	st.global.u64 [%rd25], %rd81;
+	// end inline asm
+	setp.eq.s64 	%p25, %rd106, 0;
+	mov.pred 	%p37, %p8;
+	@%p25 bra 	$L__BB1_22;
+	setp.lt.s64 	%p27, %rd106, 0;
+	bfe.u64 	%rd84, %rd106, 44, 4;
+	setp.ne.s64 	%p28, %rd84, %rd103;
+	selp.b64 	%rd85, 32, 40, %p28;
+	selp.b64 	%rd86, %rd85, 40, %p27;
+	add.s64 	%rd82, %rd86, %rd30;
+	mov.u64 	%rd83, 1;
+	// begin inline asm
+	red.relaxed.gpu.global.add.u64 [%rd82], %rd83;
+	// end inline asm
+	mov.pred 	%p37, %p8;
+	bra.uni 	$L__BB1_22;
+$L__BB1_19:
+	// begin inline asm
+	st.global.u64 [%rd25], %rd90;
+	// end inline asm
+	mov.u64 	%rd96, 1;
+	// begin inline asm
+	red.relaxed.gpu.global.add.u64 [%rd95], %rd96;
+	// end inline asm
+	mov.pred 	%p37, %p8;
+$L__BB1_22:
+	vote.sync.ballot.b32 	%r43, %p37, %r4;
+	setp.ne.s32 	%p33, %r43, 0;
+	and.pred  	%p34, %p32, %p33;
+	@!%p34 bra 	$L__BB1_24;
+	bra.uni 	$L__BB1_23;
+$L__BB1_23:
+	popc.b32 	%r44, %r43;
+	cvt.u64.u32 	%rd100, %r44;
+	// begin inline asm
+	red.relaxed.gpu.global.add.u64 [%rd99], %rd100;
+	// end inline asm
+	// begin inline asm
+	red.relaxed.gpu.global.add.u64 [%rd101], %rd100;
+	// end inline asm
+	bra.uni 	$L__BB1_24;
+$L__BB1_25:
 	ret;
 
 }
