@@ -204,6 +204,26 @@ __device__ __forceinline__ int64_t record_output_wait(uint64_t base, uint64_t ge
 	return r;
 }
 
+// The overflow branch of record_output_wait_words, kept out of the writer: the
+// record array whose address the overflow call takes lives in this frame, not
+// the writer's, so the writer's fast path saves no more registers than
+// record_output_words (NVBit block_sched: hotspot +5.8% over drop mode with it
+// in the writer, results gpu/ww-20261219).
+template <int N>
+struct words_by_value {
+	uint64_t v[N];
+};
+template <int N>
+__device__ __noinline__ int64_t wait_overflow_words(uint64_t ctl, words_by_value<N> r,
+						    uint64_t from)
+{
+	uint64_t rec[N];
+#pragma unroll
+	for (int k = 0; k < N; k++)
+		rec[k] = r.v[k];
+	return (int64_t)recwait_impl::__gpu_maps_recwait_put(ctl, N, (uint64_t)rec, from);
+}
+
 // record_output_wait with the record as N 64-bit words passed by value, as
 // record_output_words: the words stay in registers on the stream's path; only a
 // record that goes to the overflow channel is copied to local memory for it.
@@ -230,11 +250,11 @@ __device__ __forceinline__ int64_t record_output_wait_words(uint64_t base, uint6
 			return r;
 		from = gpu_maps_recwait::FROM_EMIT;
 	}
-	uint64_t rec[N];
+	words_by_value<N> r;
 #pragma unroll
 	for (int k = 0; k < N; k++)
-		rec[k] = w[k];
-	return (int64_t)recwait_impl::__gpu_maps_recwait_put(ctl, N, (uint64_t)rec, from);
+		r.v[k] = w[k];
+	return wait_overflow_words<N>(ctl, r, from);
 }
 } // namespace gpu_maps_dev
 
