@@ -21,7 +21,7 @@ results to the CPU. Hosts so far: [bpftime](https://github.com/eunomia-bpf/bpfti
 State that lives only within one kernel execution (an entry probe's timestamp read by the exit
 probe) stays in the host's own registers or local memory.
 
-How each map is laid out and why: [docs/DESIGN.md](docs/DESIGN.md).
+Design ideas and how each part works: [docs/DESIGN.md](docs/DESIGN.md).
 
 ## Build
 
