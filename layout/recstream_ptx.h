@@ -42,7 +42,7 @@ $L__BB0_3:
 $L__BB0_5:
 	mov.u64 	%rd41, 64;
 	// begin inline asm
-	atom.acq_rel.gpu.global.add.u64 %rd39, [%rd26], %rd41;
+	atom.acquire.gpu.global.add.u64 %rd39, [%rd26], %rd41;
 	// end inline asm
 	and.b64  	%rd43, %rd39, 2;
 	setp.ne.s64 	%p4, %rd43, 0;

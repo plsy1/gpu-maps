@@ -62,7 +62,7 @@ __device__ __forceinline__ void slot_add(uint64_t slot, uint64_t v)
 }
 
 // The emit's W2-W4 inline: the same protocol as __bpftime_recstream_emit after
-// its W1 (the caller's hint is the only W1): W2 the acq_rel add that reserves
+// its W1 (the caller's hint is the only W1): W2 the acquire add that reserves
 // the slot (closed, or the index at or past CAP: counted by the word itself),
 // W3 the record's words stored weak into the slot, W4 the release store of the
 // commit. Under a host's register cap (NVBit's 24) the call of the emit and the
@@ -81,7 +81,7 @@ __device__ __forceinline__ int64_t emit_inline(uint64_t g, uint64_t geom,
 	const uint64_t o = ld_relaxed(g + WORD_OFF);
 	st_relaxed(g + WORD_OFF, o + W_ADD);
 #else
-	const uint64_t o = atom_add_acq_rel(g + WORD_OFF, W_ADD);
+	const uint64_t o = atom_add_acquire(g + WORD_OFF, W_ADD);
 #endif
 	if (is_closed(o))
 		return RET_EAGAIN;
@@ -98,7 +98,7 @@ __device__ __forceinline__ int64_t emit_inline(uint64_t g, uint64_t geom,
 	return RET_OK;
 }
 
-// W2-W4 of record_output_words with the words by value: reserve (acq_rel add), store the
+// W2-W4 of record_output_words with the words by value: reserve (acquire add), store the
 // words weak from registers, release the commit. Shared by record_output_words and
 // record_output_wait_words.
 template <int N>
@@ -111,7 +111,7 @@ __device__ __forceinline__ int64_t emit_words(uint64_t g, uint64_t geom, const u
 	const uint64_t o = ld_relaxed(g + WORD_OFF);
 	st_relaxed(g + WORD_OFF, o + W_ADD);
 #else
-	const uint64_t o = atom_add_acq_rel(g + WORD_OFF, W_ADD);
+	const uint64_t o = atom_add_acquire(g + WORD_OFF, W_ADD);
 #endif
 	if (is_closed(o))
 		return RET_EAGAIN;

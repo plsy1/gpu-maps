@@ -20,9 +20,12 @@
 //     the layout fingerprint this text was built with
 //
 // The writer (SPEC 3.2 with NSH = 1): W1 a strong relaxed load of the word,
-// a hint only (closed: F2; COUNT >= CAP: F1); W2 atom.acq_rel add of 0x40,
+// a hint only (closed: F2; COUNT >= CAP: F1); W2 atom.acquire add of 0x40,
 // which selects the buffer and reserves the slot in one read-modify-write
-// (closed or i >= CAP: counted by the word itself); W3 the record's words,
+// (closed or i >= CAP: counted by the word itself; acquire only: it orders
+// this lap's stores after the scan that freed the slot, through the switch's
+// acq_rel exchange; nothing reads through a release on the word, whose
+// readers use only its values, and the record is published by W4); W3 the record's words,
 // generic 8-byte loads from the caller, weak 8-byte stores into the slot this
 // thread alone holds in this lap; W4 the commit word with st.release. F1 and
 // F2 are one red.relaxed each on their counter row's word of the SM group
@@ -82,10 +85,10 @@ static __device__ __forceinline__ u64 ld_relaxed(u64 a)
 		     : "memory");
 	return v;
 }
-static __device__ __forceinline__ u64 atom_add_acq_rel(u64 a, u64 v)
+static __device__ __forceinline__ u64 atom_add_acquire(u64 a, u64 v)
 {
 	u64 o;
-	asm volatile("atom.acq_rel.gpu.global.add.u64 %0, [%1], %2;"
+	asm volatile("atom.acquire.gpu.global.add.u64 %0, [%1], %2;"
 		     : "=l"(o)
 		     : "l"(a), "l"(v)
 		     : "memory");
@@ -184,7 +187,7 @@ extern "C" __device__ __noinline__ u64 __bpftime_recstream_emit(u64 base,
 	const u64 o = ld_relaxed(wa);
 	st_relaxed(wa, o + W_ADD);
 #else
-	const u64 o = atom_add_acq_rel(wa, W_ADD);
+	const u64 o = atom_add_acquire(wa, W_ADD);
 #endif
 	if (is_closed(o))
 		return (u64)RET_EAGAIN;
