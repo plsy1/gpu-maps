@@ -45,6 +45,24 @@ std::string devhash_call(const char *fn, const std::string &tag,
 	return o.str();
 }
 
+namespace
+{
+// The (SM, lane) shard index into s (32 bits): (smid & (shards / 32 - 1))
+// x 32, plus the lane unless without_lane (then lane 0 of the SM group);
+// l: a scratch register for the lane.
+void shard_index(std::ostream &o, const std::string &s, const std::string &l,
+		 uint64_t shards, bool with_lane)
+{
+	o << "\tmov.u32 \t" << s << ", %smid;\n"
+	  << "\tand.b32 \t" << s << ", " << s << ", " << (shards / 32 - 1)
+	  << ";\n"
+	  << "\tshl.b32 \t" << s << ", " << s << ", 5;\n";
+	if (with_lane)
+		o << "\tmov.u32 \t" << l << ", %laneid;\n"
+		  << "\tor.b32 \t" << s << ", " << s << ", " << l << ";\n";
+}
+} // namespace
+
 bool sum_has_copy(const sum_map_desc &d)
 {
 	return d.base != 0 && d.shards >= 32 && !(d.shards & (d.shards - 1)) &&
@@ -69,15 +87,8 @@ std::string sum_lookup(const sum_map_desc &d, long long fd, int n,
 	  << "\t.reg .b64 \t%bpsm_a" << N << ", %bpsm_w" << N << ";\n"
 	  << key_into("%bpsm_k" + N, key_ptr, fwd, fwd_width)
 	  << "\tsetp.lt.u32 \t%bpsm_p" << N << ", %bpsm_k" << N << ", "
-	  << d.max_entries << ";\n"
-	  << "\tmov.u32 \t%bpsm_s" << N << ", %smid;\n"
-	  << "\tand.b32 \t%bpsm_s" << N << ", %bpsm_s" << N << ", "
-	  << ((d.shards >> 5) - 1) << ";\n"
-	  << "\tshl.b32 \t%bpsm_s" << N << ", %bpsm_s" << N << ", 5;\n";
-	if (!key_constant)
-		o << "\tmov.u32 \t%bpsm_l" << N << ", %laneid;\n"
-		  << "\tor.b32 \t%bpsm_s" << N << ", %bpsm_s" << N
-		  << ", %bpsm_l" << N << ";\n";
+	  << d.max_entries << ";\n";
+	shard_index(o, "%bpsm_s" + N, "%bpsm_l" + N, d.shards, !key_constant);
 	if (d.max_entries * d.shards <= (1ull << 32)) {
 		// the index (key x shards + shard) fits in 32 bits
 		o << "\tmad.lo.u32 \t%bpsm_k" << N << ", %bpsm_k" << N << ", "
@@ -203,6 +214,19 @@ std::string hash_lookup(const hash_map_desc &d, long long fd, int n,
 	const std::string N = std::to_string(n);
 	auto r = [&](const char *s) { return std::string("%bph_") + s + N; };
 	std::ostringstream o;
+	// header h live with key: to the hit path (x, v, hk, p: scratch)
+	auto live_test = [&](const std::string &key) {
+		o << "\tand.b64 \t" << r("x") << ", " << r("h") << ", "
+		  << dh::STATE_MASK << ";\n"
+		  << "\tshr.u64 \t" << r("v") << ", " << r("h") << ", "
+		  << dh::KEY_SHIFT << ";\n"
+		  << "\tcvt.u32.u64 \t" << r("hk") << ", " << r("v") << ";\n"
+		  << "\tsetp.eq.u64 \t" << r("p") << ", " << r("x") << ", "
+		  << dh::ST_LIVE << ";\n"
+		  << "\tsetp.eq.and.u32 \t" << r("p") << ", " << r("hk") << ", "
+		  << key << ", " << r("p") << ";\n"
+		  << "\t@" << r("p") << " bra \t$Lbph_hit_" << N << ";\n";
+	};
 	o << "{ // bpftime hash-map lookup, map " << fd << "\n"
 	  << "\t.reg .pred \t" << r("p") << ", " << r("q") << ";\n"
 	  << "\t.reg .b32 \t" << r("k") << ", " << r("hk") << ", " << r("row")
@@ -212,20 +236,12 @@ std::string hash_lookup(const hash_map_desc &d, long long fd, int n,
 	  << r("m") << ", " << r("n") << ";\n"
 	  << key_into(r("k"), key_ptr, fwd, fwd_width)
 	  << "\tcvt.u64.u32 \t" << r("kk") << ", " << r("k") << ";\n";
-	if (!word.empty())
-		// plan step S5: the key's word; live(K) takes the hit path,
-		// anything else today's path below, whole
-		o << "\tld.const.b64 \t" << r("h") << ", [" << word << "];\n"
-		  << "\tand.b64 \t" << r("x") << ", " << r("h") << ", "
-		  << dh::STATE_MASK << ";\n"
-		  << "\tshr.u64 \t" << r("v") << ", " << r("h") << ", "
-		  << dh::KEY_SHIFT << ";\n"
-		  << "\tcvt.u32.u64 \t" << r("hk") << ", " << r("v") << ";\n"
-		  << "\tsetp.eq.u64 \t" << r("p") << ", " << r("x") << ", "
-		  << dh::ST_LIVE << ";\n"
-		  << "\tsetp.eq.and.u32 \t" << r("p") << ", " << r("hk") << ", "
-		  << word_key << ", " << r("p") << ";\n"
-		  << "\t@" << r("p") << " bra \t$Lbph_hit_" << N << ";\n";
+	if (!word.empty()) {
+		// the key's .const word: live(K) takes the hit path, anything
+		// else the home-slot path below, whole
+		o << "\tld.const.b64 \t" << r("h") << ", [" << word << "];\n";
+		live_test(std::to_string(word_key));
+	}
 	o << "\txor.b64 \t" << r("x") << ", " << r("kk") << ", "
 	  << imm64(dh::SEED) << ";\n"
 	  << "\tmul.lo.u64 \t" << r("x") << ", " << r("x") << ", "
@@ -237,18 +253,9 @@ std::string hash_lookup(const hash_map_desc &d, long long fd, int n,
 	  << imm64(d.base + l.dir) << ";\n"
 	  << "\tcvta.to.global.u64 \t" << r("a") << ", " << r("a") << ";\n"
 	  << "\tld.relaxed.gpu.global.b64 \t" << r("h") << ", [" << r("a")
-	  << "];\n"
-	  << "\tand.b64 \t" << r("x") << ", " << r("h") << ", "
-	  << dh::STATE_MASK << ";\n"
-	  << "\tshr.u64 \t" << r("v") << ", " << r("h") << ", "
-	  << dh::KEY_SHIFT << ";\n"
-	  << "\tcvt.u32.u64 \t" << r("hk") << ", " << r("v") << ";\n"
-	  << "\tsetp.eq.u64 \t" << r("p") << ", " << r("x") << ", "
-	  << dh::ST_LIVE << ";\n"
-	  << "\tsetp.eq.and.u32 \t" << r("p") << ", " << r("hk") << ", "
-	  << r("k") << ", " << r("p") << ";\n"
-	  << "\t@" << r("p") << " bra \t$Lbph_hit_" << N << ";\n"
-	  << "\tmov.u64 \t" << r("v") << ", 0;\n"
+	  << "];\n";
+	live_test(r("k"));
+	o << "\tmov.u64 \t" << r("v") << ", 0;\n"
 	  << "\tsetp.eq.u64 \t" << r("q") << ", " << r("x") << ", "
 	  << dh::ST_EMPTY << ";\n"
 	  << "\t@" << r("q") << " bra \t$Lbph_join_" << N << ";\n"
@@ -263,14 +270,8 @@ std::string hash_lookup(const hash_map_desc &d, long long fd, int n,
 	  << dh::ROW_SHIFT << ";\n"
 	  << "\tcvt.u32.u64 \t" << r("row") << ", " << r("x") << ";\n"
 	  << "\tand.b32 \t" << r("row") << ", " << r("row") << ", "
-	  << dh::ROW_MASK << ";\n"
-	  << "\tmov.u32 \t" << r("s") << ", %smid;\n"
-	  << "\tand.b32 \t" << r("s") << ", " << r("s") << ", "
-	  << (d.shards / 32 - 1) << ";\n"
-	  << "\tshl.b32 \t" << r("s") << ", " << r("s") << ", 5;\n"
-	  << "\tmov.u32 \t" << r("l") << ", %laneid;\n"
-	  << "\tor.b32 \t" << r("s") << ", " << r("s") << ", " << r("l")
-	  << ";\n";
+	  << dh::ROW_MASK << ";\n";
+	shard_index(o, r("s"), r("l"), d.shards, true);
 	if (l.r < d.max_entries) {
 		// a live row at or above r is one word (single rows)
 		o << "\tsetp.lt.u32 \t" << r("q") << ", " << r("row") << ", "
@@ -376,19 +377,12 @@ std::string record_output(const rec_stream_desc &d, long long fd, int n,
 			      counter_offset(CTR_FULL, 0) + 7 * CTR_LANES * 8,
 		      "the SM group's word: the row's start + group x 32 slots");
 	const std::string N = std::to_string(n);
-	if (d.wait_ctl != 0) {
-		// wait-when-full mode: the same hint; closed counted as above;
-		// full at the hint, or emit's -ENOSPC, goes to the overflow
-		// channel (__gpu_maps_recwait_put of recwait_ptx.h), which waits
-		// for the host instead of dropping
-		const std::string p = "%" + tag + "_p", q = "%" + tag + "_q",
-				  w = "%" + tag + "_s";
-		const std::string words = std::to_string((uint64_t)size / 8);
-		const std::string ctl = imm64(d.wait_ctl);
-		std::ostringstream o;
-		o << head << "emit, wait when full (overflow channel)\n"
-		  << "\t{\n"
-		  << "\t.reg .pred \t" << p << "<3>;\n"
+	const std::string p = "%" + tag + "_p", q = "%" + tag + "_q",
+			  w = "%" + tag + "_s";
+	// the block's address in q0, its word in q1, closed in p0
+	auto prologue = [&](std::ostream &o, int preds) {
+		o << "\t{\n"
+		  << "\t.reg .pred \t" << p << "<" << preds << ">;\n"
 		  << "\t.reg .b32 \t" << w << "<1>;\n"
 		  << "\t.reg .b64 \t" << q << "<5>;\n"
 		  << "\tmov.u64 \t" << q << "0, " << base << ";\n"
@@ -396,8 +390,27 @@ std::string record_output(const rec_stream_desc &d, long long fd, int n,
 		  << "\tld.relaxed.gpu.global.b64 \t" << q << "1, [" << q << "0+"
 		  << WORD_OFF << "];\n"
 		  << "\tand.b64 \t" << q << "2, " << q << "1, " << W_CLOSED << ";\n"
-		  << "\tsetp.ne.s64 \t" << p << "0, " << q << "2, 0;\n"
-		  << "\t@" << p << "0 bra \t$Lbprs_closed_" << N << ";\n"
+		  << "\tsetp.ne.s64 \t" << p << "0, " << q << "2, 0;\n";
+	};
+	// q3 = the SM group's offset in a counter row (as count_row)
+	auto sm_group = [&](std::ostream &o) {
+		o << "\tmov.u32 \t" << w << "0, %smid;\n"
+		  << "\tand.b32 \t" << w << "0, " << w << "0, " << (CTR_SM_GROUPS - 1)
+		  << ";\n"
+		  << "\tmul.wide.u32 \t" << q << "3, " << w << "0, " << CTR_LANES * 8
+		  << ";\n";
+	};
+	if (d.wait_ctl != 0) {
+		// wait-when-full mode: the same hint; closed counted as above;
+		// full at the hint, or emit's -ENOSPC, goes to the overflow
+		// channel (__gpu_maps_recwait_put of recwait_ptx.h), which waits
+		// for the host instead of dropping
+		const std::string words = std::to_string((uint64_t)size / 8);
+		const std::string ctl = imm64(d.wait_ctl);
+		std::ostringstream o;
+		o << head << "emit, wait when full (overflow channel)\n";
+		prologue(o, 3);
+		o << "\t@" << p << "0 bra \t$Lbprs_closed_" << N << ";\n"
 		  << "\tshr.u64 \t" << q << "2, " << q << "1, " << W_COUNT_SHIFT
 		  << ";\n"
 		  << "\tsetp.ge.u64 \t" << p << "1, " << q << "2, " << e << ";\n"
@@ -420,13 +433,9 @@ std::string record_output(const rec_stream_desc &d, long long fd, int n,
 				    std::to_string(gpu_maps_recwait::FROM_HINT) },
 				  ret)
 		  << "\tbra.uni \t$Lbprs_done_" << N << ";\n"
-		  << "$Lbprs_closed_" << N << ":\n"
-		  << "\tmov.u32 \t" << w << "0, %smid;\n"
-		  << "\tand.b32 \t" << w << "0, " << w << "0, " << (CTR_SM_GROUPS - 1)
-		  << ";\n"
-		  << "\tmul.wide.u32 \t" << q << "3, " << w << "0, " << CTR_LANES * 8
-		  << ";\n"
-		  << "\tadd.u64 \t" << q << "3, " << q << "3, "
+		  << "$Lbprs_closed_" << N << ":\n";
+		sm_group(o);
+		o << "\tadd.u64 \t" << q << "3, " << q << "3, "
 		  << counter_offset(CTR_CLOSED, 0) << ";\n"
 		  << "\tadd.u64 \t" << q << "3, " << q << "0, " << q << "3;\n"
 		  << "\tred.relaxed.gpu.global.add.u64 \t[" << q << "3], 1;\n"
@@ -436,31 +445,16 @@ std::string record_output(const rec_stream_desc &d, long long fd, int n,
 		*how = record_outcome::emitted;
 		return o.str();
 	}
-	const std::string p = "%" + tag + "_p", q = "%" + tag + "_q",
-			  w = "%" + tag + "_s";
 	std::ostringstream o;
-	o << head << "emit, the refusal inline\n"
-	  << "\t{\n"
-	  << "\t.reg .pred \t" << p << "<2>;\n"
-	  << "\t.reg .b32 \t" << w << "<1>;\n"
-	  << "\t.reg .b64 \t" << q << "<5>;\n"
-	  << "\tmov.u64 \t" << q << "0, " << base << ";\n"
-	  << "\tcvta.to.global.u64 \t" << q << "0, " << q << "0;\n"
-	  << "\tld.relaxed.gpu.global.b64 \t" << q << "1, [" << q << "0+"
-	  << WORD_OFF << "];\n"
-	  << "\tand.b64 \t" << q << "2, " << q << "1, " << W_CLOSED << ";\n"
-	  << "\tsetp.ne.s64 \t" << p << "0, " << q << "2, 0;\n"
-	  << "\tshr.u64 \t" << q << "2, " << q << "1, " << W_COUNT_SHIFT
+	o << head << "emit, the refusal inline\n";
+	prologue(o, 2);
+	o << "\tshr.u64 \t" << q << "2, " << q << "1, " << W_COUNT_SHIFT
 	  << ";\n"
 	  << "\tsetp.ge.or.u64 \t" << p << "1, " << q << "2, " << e << ", "
 	  << p << "0;\n"
-	  << "\t@!" << p << "1 bra \t$Lbprs_call_" << N << ";\n"
-	  << "\tmov.u32 \t" << w << "0, %smid;\n"
-	  << "\tand.b32 \t" << w << "0, " << w << "0, " << (CTR_SM_GROUPS - 1)
-	  << ";\n"
-	  << "\tmul.wide.u32 \t" << q << "3, " << w << "0, " << CTR_LANES * 8
-	  << ";\n"
-	  << "\tselp.u64 \t" << q << "4, " << counter_offset(CTR_CLOSED, 0)
+	  << "\t@!" << p << "1 bra \t$Lbprs_call_" << N << ";\n";
+	sm_group(o);
+	o << "\tselp.u64 \t" << q << "4, " << counter_offset(CTR_CLOSED, 0)
 	  << ", " << counter_offset(CTR_FULL, 0) << ", " << p << "0;\n"
 	  << "\tadd.u64 \t" << q << "3, " << q << "3, " << q << "4;\n"
 	  << "\tadd.u64 \t" << q << "3, " << q << "0, " << q << "3;\n"
