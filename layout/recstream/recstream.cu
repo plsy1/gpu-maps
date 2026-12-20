@@ -153,10 +153,9 @@ static __device__ __forceinline__ void count_row(u64 g, u32 row)
 	red_add(g + counter_offset(row, counter_shard_sm(smid())), 1);
 #endif
 }
-} // namespace recstream_impl
 
-using namespace recstream_impl;
-
+// C linkage inside the namespace: no using-directive at file scope, so a host
+// that includes this file (device/gpu_maps.cuh) gets none of these names
 extern "C" __device__ __noinline__ u64 __bpftime_recstream_emit(u64 base,
 								u64 geom,
 								u64 ptr)
@@ -240,3 +239,4 @@ extern "C" __device__ __noinline__ u64 __bpftime_recstream_layout_fp()
 {
 	return RECSTREAM_LAYOUT_FP;
 }
+} // namespace recstream_impl
