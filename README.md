@@ -23,18 +23,35 @@ probe) stays in the host's own registers or local memory.
 
 Design ideas and how each part works: [docs/DESIGN.md](docs/DESIGN.md).
 
-## Build
+## Build and install
 
 ```bash
-cmake -B build -DCMAKE_BUILD_TYPE=Release
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr/local
 cmake --build build -j
+ctest --test-dir build            # -LE gpu: only the tests that need no GPU
+cmake --install build
 ```
 
 Device code needs sm_70 or later. `-DGPU_MAPS_WITH_CUDA=OFF` builds only the layouts, the
-emitters and `libgpu_maps_emit_c.so`. After changing a device source or a layout header,
-regenerate the PTX headers with `make -C layout/devhash`, `make -C layout/recstream` and
-`make -C layout/recwait` (clang 16 or later). `test/emit_golden/run.sh` checks that the
-emitters' text is unchanged.
+emitters and `libgpu_maps_emit_c.so`. The install puts the shared C libraries
+(`libgpu_maps_emit_c.so.0`, `libgpu_maps_stream_c.so.0`), the static libraries for hosts in C++,
+the headers under `include/gpu_maps/` in this tree's layout, a CMake package and a pkg-config
+file. A project that uses it:
+
+```cmake
+find_package(gpu_maps 0.1 REQUIRED)
+target_link_libraries(my_tool PRIVATE gpu_maps::stream_c gpu_maps::emit_c)  # the C interface
+target_link_libraries(my_probes PRIVATE gpu_maps::device)  # nvcc probes: gpu_maps.cuh
+```
+
+or `pkg-config --cflags --libs gpu-maps`. A host that builds gpu-maps inside its own tree
+(`add_subdirectory`, as bpftime does) gets the same `gpu_maps::` targets and installs nothing of
+it. The version is in `capi/gpu_maps_version.h`; before 1.0 a new minor version may change the
+interface, a new patch version does not ([CHANGELOG.md](CHANGELOG.md)).
+
+After changing a device source or a layout header, regenerate the PTX headers with
+`make -C layout/devhash`, `make -C layout/recstream` and `make -C layout/recwait` (clang 16 or
+later); a change meant to keep the PTX should leave them byte for byte the same.
 
 | Directory | Contents |
 |---|---|
@@ -105,6 +122,10 @@ environment-variable names carry a `bpftime` prefix.
   lost.
 
 ## Tests
+
+`ctest` runs all of them (label `gpu`: they need a GPU and nvcc; `nvcc`: nvcc only). The GitHub
+workflow runs the build without CUDA, the tests that need neither, the install and a project that
+uses it.
 
 - `test/recwait/build_run.sh <build dir> [cases]`: the wait mode. 32 times the stream's size
   through the overflow with every record delivered once (contents checked, also 36-word records,

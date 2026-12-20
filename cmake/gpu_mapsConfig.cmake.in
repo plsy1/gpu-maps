@@ -1,0 +1,13 @@
+# gpu-maps' CMake package: find_package(gpu_maps) gives the targets
+#   gpu_maps::emit_c    libgpu_maps_emit_c.so (the PTX emitters, no CUDA)
+#   gpu_maps::stream_c  libgpu_maps_stream_c.so (the maps in the process; with CUDA)
+#   gpu_maps::device    the include directories of device/gpu_maps.cuh (nvcc probes)
+# and, for hosts in C++, gpu_maps::emit, gpu_maps::store, gpu_maps::deliver.
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+set(GPU_MAPS_WITH_CUDA @GPU_MAPS_WITH_CUDA@)
+if(GPU_MAPS_WITH_CUDA)
+  find_dependency(CUDAToolkit)
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/gpu_mapsTargets.cmake")
+check_required_components(gpu_maps)

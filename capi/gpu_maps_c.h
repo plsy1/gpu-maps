@@ -10,6 +10,7 @@
  * Set the host interface (gpu_maps_c_set_host, a gpu_maps_host of
  * gpu_maps_host.h) before opening a map. */
 #include <stdint.h>
+#include "gpu_maps_version.h"
 
 #ifdef __cplusplus
 extern "C" {

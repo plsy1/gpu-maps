@@ -1,0 +1,9 @@
+prefix=@CMAKE_INSTALL_PREFIX@
+libdir=${prefix}/@CMAKE_INSTALL_LIBDIR@
+includedir=${prefix}/@CMAKE_INSTALL_INCLUDEDIR@/gpu_maps
+
+Name: gpu-maps
+Description: Map storage for GPU instrumentation: the C interface and the nvcc device forms
+Version: @PROJECT_VERSION@
+Cflags: -I${includedir}/capi -I${includedir}/host -I${includedir}/device -I${includedir}/layout
+Libs: -L${libdir} @GPU_MAPS_PC_LIBS@

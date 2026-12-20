@@ -1,0 +1,26 @@
+# What runs without a GPU: the build without CUDA (the layouts, the emitters and
+# libgpu_maps_emit_c.so), the emitter's text test, the install, and a project
+# that finds the install. The GPU tests run on a machine with one (ctest -L gpu).
+name: ci
+on:
+  push:
+  pull_request:
+jobs:
+  cpu:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure (no CUDA)
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGPU_MAPS_WITH_CUDA=OFF -DCMAKE_INSTALL_PREFIX=$PWD/prefix
+      - name: Build
+        run: cmake --build build -j
+      - name: Tests without a GPU
+        run: ctest --test-dir build -LE "gpu|nvcc" --output-on-failure
+      - name: Install
+        run: cmake --install build
+      - name: A project that uses the install
+        run: |
+          cmake -S test/consumer -B consumer -DCMAKE_PREFIX_PATH=$PWD/prefix
+          cmake --build consumer
+          LD_LIBRARY_PATH=$PWD/prefix/lib ./consumer/consumer
+          PKG_CONFIG_PATH=$PWD/prefix/lib/pkgconfig pkg-config --modversion gpu-maps
