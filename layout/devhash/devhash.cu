@@ -38,16 +38,7 @@
 // the slot again; 6 round one's order (reserve before the CAS, give back
 // on a loss, rows from a separate counter). BPFTIME_DEVHASH_WAIT_BOUND sets
 // the wait bound (requested nanosleep, ns).
-#include <cstdint>
-#ifndef __NVCC__
-// clang without CUDA's headers (the shipped PTX); nvcc (a host that compiles
-// its probes, device/gpu_maps.cuh) has these already
-#include <__clang_cuda_builtin_vars.h>
-#define __device__ __attribute__((device))
-#define __global__ __attribute__((global))
-#define __forceinline__ __inline__ __attribute__((always_inline))
-#define __noinline__ __attribute__((noinline))
-#endif
+#include "../ptx_forms.cuh"
 #include "../gpu_devhash_layout.h"
 
 #ifndef BPFTIME_DEVHASH_WAIT_BOUND
@@ -60,8 +51,7 @@
 namespace devhash_impl
 {
 using namespace bpftime_devhash;
-typedef uint64_t u64;
-typedef uint32_t u32;
+using namespace gpu_maps_ptx;
 
 constexpr u64 NOEXIST = 1; // BPF_NOEXIST
 constexpr u64 R_EEXIST = (u64)-17;
@@ -102,104 +92,6 @@ enum : u32 {
 	D_N
 };
 static_assert(CTL_TEST_DIAG + D_N <= CTL_WORDS, "diagnostics fit");
-
-// ----------------------------------------------------------- PTX forms
-static __device__ __forceinline__ u64 to_global(u64 p)
-{
-	u64 g;
-	asm("cvta.to.global.u64 %0, %1;" : "=l"(g) : "l"(p));
-	return g;
-}
-static __device__ __forceinline__ u64 ld_relaxed(u64 a)
-{
-	u64 v;
-	asm volatile("ld.relaxed.gpu.global.b64 %0, [%1];"
-		     : "=l"(v)
-		     : "l"(a)
-		     : "memory");
-	return v;
-}
-static __device__ __forceinline__ u64 ld_acquire(u64 a)
-{
-	u64 v;
-	asm volatile("ld.acquire.gpu.global.b64 %0, [%1];"
-		     : "=l"(v)
-		     : "l"(a)
-		     : "memory");
-	return v;
-}
-static __device__ __forceinline__ u64 atom_add_acq_rel(u64 a, u64 v)
-{
-	u64 o;
-	asm volatile("atom.acq_rel.gpu.global.add.u64 %0, [%1], %2;"
-		     : "=l"(o)
-		     : "l"(a), "l"(v)
-		     : "memory");
-	return o;
-}
-static __device__ __forceinline__ u64 atom_add_relaxed(u64 a, u64 v)
-{
-	u64 o;
-	asm volatile("atom.relaxed.gpu.global.add.u64 %0, [%1], %2;"
-		     : "=l"(o)
-		     : "l"(a), "l"(v)
-		     : "memory");
-	return o;
-}
-static __device__ __forceinline__ u64 atom_cas(u64 a, u64 cmp, u64 nv)
-{
-	u64 o;
-	asm volatile("atom.relaxed.gpu.global.cas.b64 %0, [%1], %2, %3;"
-		     : "=l"(o)
-		     : "l"(a), "l"(cmp), "l"(nv)
-		     : "memory");
-	return o;
-}
-static __device__ __forceinline__ void red_add(u64 a, u64 v)
-{
-	asm volatile("red.relaxed.gpu.global.add.u64 [%0], %1;" ::"l"(a),
-		     "l"(v)
-		     : "memory");
-}
-static __device__ __forceinline__ void red_max(u64 a, u64 v)
-{
-	asm volatile("red.relaxed.gpu.global.max.u64 [%0], %1;" ::"l"(a),
-		     "l"(v)
-		     : "memory");
-}
-static __device__ __forceinline__ void st_release(u64 a, u64 v)
-{
-	asm volatile("st.release.gpu.global.b64 [%0], %1;" ::"l"(a), "l"(v)
-		     : "memory");
-}
-#if BPFTIME_DEVHASH_FAULT == 1
-static __device__ __forceinline__ void st_plain(u64 a, u64 v)
-{
-	asm volatile("st.global.b64 [%0], %1;" ::"l"(a), "l"(v) : "memory");
-}
-#endif
-static __device__ __forceinline__ void nsleep(u32 ns)
-{
-	asm volatile("nanosleep.u32 %0;" ::"r"(ns) : "memory");
-}
-static __device__ __forceinline__ u32 smid()
-{
-	u32 r;
-	asm volatile("mov.u32 %0, %%smid;" : "=r"(r));
-	return r;
-}
-static __device__ __forceinline__ u32 laneid()
-{
-	u32 r;
-	asm volatile("mov.u32 %0, %%laneid;" : "=r"(r));
-	return r;
-}
-static __device__ __forceinline__ u64 gtimer()
-{
-	u64 t;
-	asm volatile("mov.u64 %0, %%globaltimer;" : "=l"(t));
-	return t;
-}
 
 // ------------------------------------------------------------- the map
 struct map_ref {
@@ -272,7 +164,7 @@ static __device__ __forceinline__ int wait_resolved(const map_ref &m, u64 a,
 						 u32 key)
 {
 	diag(m, D_WAITS);
-	const u64 t0 = gtimer();
+	const u64 t0 = globaltimer();
 	u32 total = 0, d = 64;
 	int res = 0;
 	for (;;) {
@@ -289,12 +181,12 @@ static __device__ __forceinline__ int wait_resolved(const map_ref &m, u64 a,
 		}
 		if (total >= BPFTIME_DEVHASH_WAIT_BOUND)
 			break;
-		nsleep(d);
+		sleep_ns_fence(d);
 		total += d;
 		d = d < 2048 ? d * 2 : 2048;
 	}
 #ifdef BPFTIME_DEVHASH_TEST
-	red_max(ctl(m, CTL_TEST_DIAG + D_WAIT_MAX_NS), gtimer() - t0);
+	red_max(ctl(m, CTL_TEST_DIAG + D_WAIT_MAX_NS), globaltimer() - t0);
 #else
 	(void)t0;
 #endif
@@ -327,7 +219,7 @@ static __device__ __forceinline__ u64 full_directory(const map_ref &m)
 			count(m, CNT_UNSTABLE_E2BIG);
 			return e2big(m);
 		}
-		nsleep(d);
+		sleep_ns_fence(d);
 		total += d;
 		d = d < 2048 ? d * 2 : 2048;
 	}
@@ -387,7 +279,7 @@ static __device__ __forceinline__ u64 insert_v2(const map_ref &m, u32 key,
 			}
 			reserved = true;
 		}
-		const u64 old = atom_cas(a, 0, make_header(key, 0, ST_CLAIMING));
+		const u64 old = cas_relaxed(a, 0, make_header(key, 0, ST_CLAIMING));
 		if (old == 0) {
 			const u64 row = atom_add_relaxed(
 				ctl(m, CTL_TEST_DIAG + D_NEXT_ROW), 1);
@@ -456,10 +348,10 @@ static __device__ __forceinline__ u64 insert_v2(const map_ref &m, u32 key,
 		}
 		const u64 claim = make_header(key, 0, ST_CLAIMING);
 #if BPFTIME_DEVHASH_FAULT == 1
-		st_plain(a, claim);
+		st_weak_b64(a, claim);
 		const u64 old = 0; // the plain store "always wins"
 #else
-		const u64 old = atom_cas(a, 0, claim);
+		const u64 old = cas_relaxed(a, 0, claim);
 #endif
 		if (old == 0) {
 			// won: reserve (release: the claim before it; acquire:
@@ -489,10 +381,7 @@ static __device__ __forceinline__ u64 insert_v2(const map_ref &m, u32 key,
 	return full_directory(m);
 }
 #endif
-} // namespace devhash_impl
-
-using namespace devhash_impl;
-
+// C linkage inside the namespace: no using-directive at file scope
 extern "C" __device__ __noinline__ u64 __bpftime_devhash_lookup(
 	u64 base, u64 key, u64 max_entries, u64 shards)
 {
@@ -540,3 +429,4 @@ extern "C" __device__ __noinline__ u64 __bpftime_devhash_layout_fp()
 {
 	return DEVHASH_LAYOUT_FP;
 }
+} // namespace devhash_impl

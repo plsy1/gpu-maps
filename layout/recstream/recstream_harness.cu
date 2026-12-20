@@ -15,8 +15,6 @@
 // recstream_k_late_commit: the W4 the STALL build left out at stall k, if
 // any (launched after the stalled writer's kernel has ended).
 #include "recstream.cu"
-// as CUDA's headers define it (built here without them)
-#define __launch_bounds__(n) __attribute__((launch_bounds(n)))
 
 namespace recstream_harness
 {

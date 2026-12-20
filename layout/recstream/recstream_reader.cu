@@ -38,12 +38,7 @@
 // (a RETIRED buffer is freed whatever done is); 2 every exchange of the word
 // (seal, close, harvest) as a load, a pause and a store; 3 the CLAMP as a
 // pause and a store.
-#include <__clang_cuda_builtin_vars.h>
-#include <cstdint>
-#define __device__ __attribute__((device))
-#define __global__ __attribute__((global))
-#define __forceinline__ __inline__ __attribute__((always_inline))
-#define __launch_bounds__(n) __attribute__((launch_bounds(n)))
+#include "../ptx_forms.cuh"
 #include "../gpu_recstream_layout.h"
 
 #ifndef BPFTIME_RECSTREAM_READER_FAULT
@@ -53,38 +48,8 @@
 namespace recstream_reader
 {
 using namespace bpftime_recstream;
-typedef uint64_t u64;
-typedef uint32_t u32;
+using namespace gpu_maps_ptx;
 
-static __device__ __forceinline__ u64 to_global(u64 p)
-{
-	u64 g;
-	asm("cvta.to.global.u64 %0, %1;" : "=l"(g) : "l"(p));
-	return g;
-}
-static __device__ __forceinline__ u64 ld_relaxed(u64 a)
-{
-	u64 v;
-	asm volatile("ld.relaxed.gpu.global.b64 %0, [%1];"
-		     : "=l"(v)
-		     : "l"(a)
-		     : "memory");
-	return v;
-}
-static __device__ __forceinline__ void st_relaxed(u64 a, u64 v)
-{
-	asm volatile("st.relaxed.gpu.global.b64 [%0], %1;" ::"l"(a), "l"(v)
-		     : "memory");
-}
-static __device__ __forceinline__ u64 ld_acquire(u64 a)
-{
-	u64 v;
-	asm volatile("ld.acquire.gpu.global.b64 %0, [%1];"
-		     : "=l"(v)
-		     : "l"(a)
-		     : "memory");
-	return v;
-}
 static __device__ __forceinline__ u64 exch_acq_rel(u64 a, u64 v)
 {
 	u64 o;
@@ -104,15 +69,6 @@ static __device__ __forceinline__ u64 exch_acq_rel(u64 a, u64 v)
 #endif
 	return o;
 }
-static __device__ __forceinline__ u64 cas_relaxed(u64 a, u64 cmp, u64 nv)
-{
-	u64 o;
-	asm volatile("atom.relaxed.gpu.global.cas.b64 %0, [%1], %2, %3;"
-		     : "=l"(o)
-		     : "l"(a), "l"(cmp), "l"(nv)
-		     : "memory");
-	return o;
-}
 // the CLAMP's compare-and-swap (control 3: a pause and a plain store)
 static __device__ __forceinline__ u64 clamp_cas(u64 a, u64 cmp, u64 nv)
 {
@@ -124,23 +80,6 @@ static __device__ __forceinline__ u64 clamp_cas(u64 a, u64 cmp, u64 nv)
 #else
 	return cas_relaxed(a, cmp, nv);
 #endif
-}
-static __device__ __forceinline__ void red_add(u64 a, u64 v)
-{
-	asm volatile("red.relaxed.gpu.global.add.u64 [%0], %1;" ::"l"(a),
-		     "l"(v)
-		     : "memory");
-}
-// the payload and staging: plain 8-byte accesses
-static __device__ __forceinline__ u64 ld_weak(u64 a)
-{
-	u64 v;
-	asm volatile("ld.global.u64 %0, [%1];" : "=l"(v) : "l"(a) : "memory");
-	return v;
-}
-static __device__ __forceinline__ void st_weak(u64 a, u64 v)
-{
-	asm volatile("st.global.u64 [%0], %1;" ::"l"(a), "l"(v) : "memory");
 }
 
 static __device__ __forceinline__ u32 popc(u32 v)
@@ -164,10 +103,7 @@ struct reader_state {
 			set(w, get(w) + v);
 	}
 };
-} // namespace recstream_reader
-
-using namespace recstream_reader;
-
+// C linkage inside the namespace: no using-directive at file scope
 extern "C" __device__ u64 bpftime_rec_reader_layout_fp = RECSTREAM_LAYOUT_FP;
 
 extern "C" __global__ void __launch_bounds__(96)
@@ -434,3 +370,4 @@ extern "C" __global__ void __launch_bounds__(256)
 		}
 	}
 }
+} // namespace recstream_reader

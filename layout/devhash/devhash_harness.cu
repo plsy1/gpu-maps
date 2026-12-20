@@ -10,8 +10,6 @@
 // devhash_k_reader: thread t watches slot t while k_ops runs; a live header
 // read with ld.acquire must have a row sum of at least 1.
 #include "devhash.cu"
-// as CUDA's headers define it (built here without them)
-#define __launch_bounds__(n) __attribute__((launch_bounds(n)))
 
 namespace devhash_harness
 {
@@ -139,7 +137,7 @@ extern "C" __global__ void devhash_k_reader(params p, u64 total_blocks,
 	if (t >= l.slots)
 		return;
 	const u64 a = g + slot_offset(l, t);
-	const u64 t0 = gtimer();
+	const u64 t0 = globaltimer();
 	u64 polls = 0, live_checks = 0, zero_sum = 0, decrease = 0,
 	    transitions = 0, timed_out = 0, tr_min = ~0ull, last_sum = 0;
 	bool live_seen = false;
@@ -148,7 +146,7 @@ extern "C" __global__ void devhash_k_reader(params p, u64 total_blocks,
 		if (ld_relaxed(to_global(p.hctl) + 8ull * H_BLOCKS_DONE) >=
 		    total_blocks)
 			break;
-		if (gtimer() - t0 > tmax_ns) {
+		if (globaltimer() - t0 > tmax_ns) {
 			timed_out = 1;
 			break;
 		}

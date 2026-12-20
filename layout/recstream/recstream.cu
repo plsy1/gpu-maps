@@ -45,16 +45,7 @@
 // test commits it later from another kernel, as a writer stalled between W3
 // and W4 would (a kernel that never ends would hold the stream of every
 // kernel queued behind it).
-#include <cstdint>
-#ifndef __NVCC__
-// clang without CUDA's headers (the shipped PTX); nvcc (a host that compiles
-// its probes, device/gpu_maps.cuh) has these already
-#include <__clang_cuda_builtin_vars.h>
-#define __device__ __attribute__((device))
-#define __global__ __attribute__((global))
-#define __forceinline__ __inline__ __attribute__((always_inline))
-#define __noinline__ __attribute__((noinline))
-#endif
+#include "../ptx_forms.cuh"
 #include "../gpu_recstream_layout.h"
 
 #ifndef BPFTIME_RECSTREAM_FAULT
@@ -64,87 +55,10 @@
 namespace recstream_impl
 {
 using namespace bpftime_recstream;
-typedef uint64_t u64;
-typedef uint32_t u32;
+using namespace gpu_maps_ptx;
 
-// ----------------------------------------------------------- PTX forms
-static __device__ __forceinline__ u64 to_global(u64 p)
-{
-	u64 g;
-	asm("cvta.to.global.u64 %0, %1;" : "=l"(g) : "l"(p));
-	return g;
-}
-static __device__ __forceinline__ u64 ld_relaxed(u64 a)
-{
-	u64 v;
-	asm volatile("ld.relaxed.gpu.global.b64 %0, [%1];"
-		     : "=l"(v)
-		     : "l"(a)
-		     : "memory");
-	return v;
-}
-static __device__ __forceinline__ u64 atom_add_acquire(u64 a, u64 v)
-{
-	u64 o;
-	asm volatile("atom.acquire.gpu.global.add.u64 %0, [%1], %2;"
-		     : "=l"(o)
-		     : "l"(a), "l"(v)
-		     : "memory");
-	return o;
-}
-#ifdef BPFTIME_RECSTREAM_TEST_STALL
-static __device__ __forceinline__ u64 cas_relaxed(u64 a, u64 cmp, u64 nv)
-{
-	u64 o;
-	asm volatile("atom.relaxed.gpu.global.cas.b64 %0, [%1], %2, %3;"
-		     : "=l"(o)
-		     : "l"(a), "l"(cmp), "l"(nv)
-		     : "memory");
-	return o;
-}
-#endif
-#if BPFTIME_RECSTREAM_FAULT == 1 || defined(BPFTIME_RECSTREAM_TEST_STALL)
-static __device__ __forceinline__ void st_relaxed(u64 a, u64 v)
-{
-	asm volatile("st.relaxed.gpu.global.b64 [%0], %1;" ::"l"(a), "l"(v)
-		     : "memory");
-}
-#endif
-static __device__ __forceinline__ void red_add(u64 a, u64 v)
-{
-	asm volatile("red.relaxed.gpu.global.add.u64 [%0], %1;" ::"l"(a),
-		     "l"(v)
-		     : "memory");
-}
-static __device__ __forceinline__ void st_release(u64 a, u64 v)
-{
-	asm volatile("st.release.gpu.global.b64 [%0], %1;" ::"l"(a), "l"(v)
-		     : "memory");
-}
-// W3: the caller's record (generic: a frame slot of the probe) and the slot
-// (global), plain 8-byte accesses.
-static __device__ __forceinline__ u64 ld_generic(u64 a)
-{
-	u64 v;
-	asm volatile("ld.u64 %0, [%1];" : "=l"(v) : "l"(a) : "memory");
-	return v;
-}
-static __device__ __forceinline__ void st_weak(u64 a, u64 v)
-{
-	asm volatile("st.global.u64 [%0], %1;" ::"l"(a), "l"(v) : "memory");
-}
-static __device__ __forceinline__ u32 smid()
-{
-	u32 r;
-	asm volatile("mov.u32 %0, %%smid;" : "=r"(r));
-	return r;
-}
-static __device__ __forceinline__ u32 laneid()
-{
-	u32 r;
-	asm volatile("mov.u32 %0, %%laneid;" : "=r"(r));
-	return r;
-}
+// one count on a counter row: the SM group's word (FAULT 3: the (SM, lane)
+// slot)
 static __device__ __forceinline__ void count_row(u64 g, u32 row)
 {
 #if BPFTIME_RECSTREAM_FAULT == 3
