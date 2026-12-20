@@ -1,0 +1,1546 @@
+=== imm64
+0
+1
+-1
+-9223372036854775808
+139716164190208
+=== key_into mem
+	ld.u32 	%r_dst, [%rd_key];
+=== key_into r32
+	mov.u32 	%r_dst, %r_key;
+=== key_into r64
+	cvt.u32.u64 	%r_dst, %rd_key;
+=== devhash_call no args
+	{
+	.param .b64 	t0_r;
+	call (t0_r), fn0, ();
+	ld.param.b64 	%rd_ret, [t0_r];
+	}
+=== devhash_call three args
+	{
+	.param .b64 	t3_a0;
+	st.param.b64 	[t3_a0], %rd1;
+	.param .b64 	t3_a1;
+	st.param.b64 	[t3_a1], 42;
+	.param .b64 	t3_a2;
+	st.param.b64 	[t3_a2], -7;
+	.param .b64 	t3_r;
+	call (t3_r), fn3, (t3_a0, t3_a1, t3_a2);
+	ld.param.b64 	%rd_ret, [t3_r];
+	}
+=== sum_lookup fd 3 mem
+{ // bpftime sum-map lookup, map 3
+	.reg .pred 	%bpsm_p7;
+	.reg .b32 	%bpsm_k7, %bpsm_s7, %bpsm_l7;
+	.reg .b64 	%bpsm_a7, %bpsm_w7;
+	ld.u32 	%bpsm_k7, [%rd_key];
+	setp.lt.u32 	%bpsm_p7, %bpsm_k7, 16;
+	mov.u32 	%bpsm_s7, %smid;
+	and.b32 	%bpsm_s7, %bpsm_s7, 7;
+	shl.b32 	%bpsm_s7, %bpsm_s7, 5;
+	mov.u32 	%bpsm_l7, %laneid;
+	or.b32 	%bpsm_s7, %bpsm_s7, %bpsm_l7;
+	mad.lo.u32 	%bpsm_k7, %bpsm_k7, 256, %bpsm_s7;
+	mul.wide.u32 	%bpsm_a7, %bpsm_k7, 8;
+	add.u64 	%bpsm_a7, %bpsm_a7, 139716164190208;
+	selp.b64 	%rd_ret, %bpsm_a7, 0, %bpsm_p7;
+} // bpftime sum-map lookup
+=== sum_lookup fd 3 mem constant
+{ // bpftime sum-map lookup, map 3
+	.reg .pred 	%bpsm_p7;
+	.reg .b32 	%bpsm_k7, %bpsm_s7, %bpsm_l7;
+	.reg .b64 	%bpsm_a7, %bpsm_w7;
+	ld.u32 	%bpsm_k7, [%rd_key];
+	setp.lt.u32 	%bpsm_p7, %bpsm_k7, 16;
+	mov.u32 	%bpsm_s7, %smid;
+	and.b32 	%bpsm_s7, %bpsm_s7, 7;
+	shl.b32 	%bpsm_s7, %bpsm_s7, 5;
+	mad.lo.u32 	%bpsm_k7, %bpsm_k7, 256, %bpsm_s7;
+	mul.wide.u32 	%bpsm_a7, %bpsm_k7, 8;
+	add.u64 	%bpsm_a7, %bpsm_a7, 139716164190208;
+	selp.b64 	%rd_ret, %bpsm_a7, 0, %bpsm_p7;
+} // bpftime sum-map lookup
+=== sum_lookup fd 3 r32
+{ // bpftime sum-map lookup, map 3
+	.reg .pred 	%bpsm_p7;
+	.reg .b32 	%bpsm_k7, %bpsm_s7, %bpsm_l7;
+	.reg .b64 	%bpsm_a7, %bpsm_w7;
+	mov.u32 	%bpsm_k7, %r_key;
+	setp.lt.u32 	%bpsm_p7, %bpsm_k7, 16;
+	mov.u32 	%bpsm_s7, %smid;
+	and.b32 	%bpsm_s7, %bpsm_s7, 7;
+	shl.b32 	%bpsm_s7, %bpsm_s7, 5;
+	mov.u32 	%bpsm_l7, %laneid;
+	or.b32 	%bpsm_s7, %bpsm_s7, %bpsm_l7;
+	mad.lo.u32 	%bpsm_k7, %bpsm_k7, 256, %bpsm_s7;
+	mul.wide.u32 	%bpsm_a7, %bpsm_k7, 8;
+	add.u64 	%bpsm_a7, %bpsm_a7, 139716164190208;
+	selp.b64 	%rd_ret, %bpsm_a7, 0, %bpsm_p7;
+} // bpftime sum-map lookup
+=== sum_lookup fd 3 r32 constant
+{ // bpftime sum-map lookup, map 3
+	.reg .pred 	%bpsm_p7;
+	.reg .b32 	%bpsm_k7, %bpsm_s7, %bpsm_l7;
+	.reg .b64 	%bpsm_a7, %bpsm_w7;
+	mov.u32 	%bpsm_k7, %r_key;
+	setp.lt.u32 	%bpsm_p7, %bpsm_k7, 16;
+	mov.u32 	%bpsm_s7, %smid;
+	and.b32 	%bpsm_s7, %bpsm_s7, 7;
+	shl.b32 	%bpsm_s7, %bpsm_s7, 5;
+	mad.lo.u32 	%bpsm_k7, %bpsm_k7, 256, %bpsm_s7;
+	mul.wide.u32 	%bpsm_a7, %bpsm_k7, 8;
+	add.u64 	%bpsm_a7, %bpsm_a7, 139716164190208;
+	selp.b64 	%rd_ret, %bpsm_a7, 0, %bpsm_p7;
+} // bpftime sum-map lookup
+=== sum_lookup fd 3 r64
+{ // bpftime sum-map lookup, map 3
+	.reg .pred 	%bpsm_p7;
+	.reg .b32 	%bpsm_k7, %bpsm_s7, %bpsm_l7;
+	.reg .b64 	%bpsm_a7, %bpsm_w7;
+	cvt.u32.u64 	%bpsm_k7, %rd_key;
+	setp.lt.u32 	%bpsm_p7, %bpsm_k7, 16;
+	mov.u32 	%bpsm_s7, %smid;
+	and.b32 	%bpsm_s7, %bpsm_s7, 7;
+	shl.b32 	%bpsm_s7, %bpsm_s7, 5;
+	mov.u32 	%bpsm_l7, %laneid;
+	or.b32 	%bpsm_s7, %bpsm_s7, %bpsm_l7;
+	mad.lo.u32 	%bpsm_k7, %bpsm_k7, 256, %bpsm_s7;
+	mul.wide.u32 	%bpsm_a7, %bpsm_k7, 8;
+	add.u64 	%bpsm_a7, %bpsm_a7, 139716164190208;
+	selp.b64 	%rd_ret, %bpsm_a7, 0, %bpsm_p7;
+} // bpftime sum-map lookup
+=== sum_lookup fd 3 r64 constant
+{ // bpftime sum-map lookup, map 3
+	.reg .pred 	%bpsm_p7;
+	.reg .b32 	%bpsm_k7, %bpsm_s7, %bpsm_l7;
+	.reg .b64 	%bpsm_a7, %bpsm_w7;
+	cvt.u32.u64 	%bpsm_k7, %rd_key;
+	setp.lt.u32 	%bpsm_p7, %bpsm_k7, 16;
+	mov.u32 	%bpsm_s7, %smid;
+	and.b32 	%bpsm_s7, %bpsm_s7, 7;
+	shl.b32 	%bpsm_s7, %bpsm_s7, 5;
+	mad.lo.u32 	%bpsm_k7, %bpsm_k7, 256, %bpsm_s7;
+	mul.wide.u32 	%bpsm_a7, %bpsm_k7, 8;
+	add.u64 	%bpsm_a7, %bpsm_a7, 139716164190208;
+	selp.b64 	%rd_ret, %bpsm_a7, 0, %bpsm_p7;
+} // bpftime sum-map lookup
+=== sum_lookup fd 4 mem
+{ // bpftime sum-map lookup, map 4
+	.reg .pred 	%bpsm_p7;
+	.reg .b32 	%bpsm_k7, %bpsm_s7, %bpsm_l7;
+	.reg .b64 	%bpsm_a7, %bpsm_w7;
+	ld.u32 	%bpsm_k7, [%rd_key];
+	setp.lt.u32 	%bpsm_p7, %bpsm_k7, 33554432;
+	mov.u32 	%bpsm_s7, %smid;
+	and.b32 	%bpsm_s7, %bpsm_s7, 7;
+	shl.b32 	%bpsm_s7, %bpsm_s7, 5;
+	mov.u32 	%bpsm_l7, %laneid;
+	or.b32 	%bpsm_s7, %bpsm_s7, %bpsm_l7;
+	mul.wide.u32 	%bpsm_a7, %bpsm_k7, 256;
+	cvt.u64.u32 	%bpsm_w7, %bpsm_s7;
+	add.u64 	%bpsm_a7, %bpsm_a7, %bpsm_w7;
+	mul.lo.u64 	%bpsm_a7, %bpsm_a7, 16;
+	add.u64 	%bpsm_a7, %bpsm_a7, 139716164190208;
+	selp.b64 	%rd_ret, %bpsm_a7, 0, %bpsm_p7;
+} // bpftime sum-map lookup
+=== sum_lookup fd 4 mem constant
+{ // bpftime sum-map lookup, map 4
+	.reg .pred 	%bpsm_p7;
+	.reg .b32 	%bpsm_k7, %bpsm_s7, %bpsm_l7;
+	.reg .b64 	%bpsm_a7, %bpsm_w7;
+	ld.u32 	%bpsm_k7, [%rd_key];
+	setp.lt.u32 	%bpsm_p7, %bpsm_k7, 33554432;
+	mov.u32 	%bpsm_s7, %smid;
+	and.b32 	%bpsm_s7, %bpsm_s7, 7;
+	shl.b32 	%bpsm_s7, %bpsm_s7, 5;
+	mul.wide.u32 	%bpsm_a7, %bpsm_k7, 256;
+	cvt.u64.u32 	%bpsm_w7, %bpsm_s7;
+	add.u64 	%bpsm_a7, %bpsm_a7, %bpsm_w7;
+	mul.lo.u64 	%bpsm_a7, %bpsm_a7, 16;
+	add.u64 	%bpsm_a7, %bpsm_a7, 139716164190208;
+	selp.b64 	%rd_ret, %bpsm_a7, 0, %bpsm_p7;
+} // bpftime sum-map lookup
+=== sum_lookup fd 4 r32
+{ // bpftime sum-map lookup, map 4
+	.reg .pred 	%bpsm_p7;
+	.reg .b32 	%bpsm_k7, %bpsm_s7, %bpsm_l7;
+	.reg .b64 	%bpsm_a7, %bpsm_w7;
+	mov.u32 	%bpsm_k7, %r_key;
+	setp.lt.u32 	%bpsm_p7, %bpsm_k7, 33554432;
+	mov.u32 	%bpsm_s7, %smid;
+	and.b32 	%bpsm_s7, %bpsm_s7, 7;
+	shl.b32 	%bpsm_s7, %bpsm_s7, 5;
+	mov.u32 	%bpsm_l7, %laneid;
+	or.b32 	%bpsm_s7, %bpsm_s7, %bpsm_l7;
+	mul.wide.u32 	%bpsm_a7, %bpsm_k7, 256;
+	cvt.u64.u32 	%bpsm_w7, %bpsm_s7;
+	add.u64 	%bpsm_a7, %bpsm_a7, %bpsm_w7;
+	mul.lo.u64 	%bpsm_a7, %bpsm_a7, 16;
+	add.u64 	%bpsm_a7, %bpsm_a7, 139716164190208;
+	selp.b64 	%rd_ret, %bpsm_a7, 0, %bpsm_p7;
+} // bpftime sum-map lookup
+=== sum_lookup fd 4 r32 constant
+{ // bpftime sum-map lookup, map 4
+	.reg .pred 	%bpsm_p7;
+	.reg .b32 	%bpsm_k7, %bpsm_s7, %bpsm_l7;
+	.reg .b64 	%bpsm_a7, %bpsm_w7;
+	mov.u32 	%bpsm_k7, %r_key;
+	setp.lt.u32 	%bpsm_p7, %bpsm_k7, 33554432;
+	mov.u32 	%bpsm_s7, %smid;
+	and.b32 	%bpsm_s7, %bpsm_s7, 7;
+	shl.b32 	%bpsm_s7, %bpsm_s7, 5;
+	mul.wide.u32 	%bpsm_a7, %bpsm_k7, 256;
+	cvt.u64.u32 	%bpsm_w7, %bpsm_s7;
+	add.u64 	%bpsm_a7, %bpsm_a7, %bpsm_w7;
+	mul.lo.u64 	%bpsm_a7, %bpsm_a7, 16;
+	add.u64 	%bpsm_a7, %bpsm_a7, 139716164190208;
+	selp.b64 	%rd_ret, %bpsm_a7, 0, %bpsm_p7;
+} // bpftime sum-map lookup
+=== sum_lookup fd 4 r64
+{ // bpftime sum-map lookup, map 4
+	.reg .pred 	%bpsm_p7;
+	.reg .b32 	%bpsm_k7, %bpsm_s7, %bpsm_l7;
+	.reg .b64 	%bpsm_a7, %bpsm_w7;
+	cvt.u32.u64 	%bpsm_k7, %rd_key;
+	setp.lt.u32 	%bpsm_p7, %bpsm_k7, 33554432;
+	mov.u32 	%bpsm_s7, %smid;
+	and.b32 	%bpsm_s7, %bpsm_s7, 7;
+	shl.b32 	%bpsm_s7, %bpsm_s7, 5;
+	mov.u32 	%bpsm_l7, %laneid;
+	or.b32 	%bpsm_s7, %bpsm_s7, %bpsm_l7;
+	mul.wide.u32 	%bpsm_a7, %bpsm_k7, 256;
+	cvt.u64.u32 	%bpsm_w7, %bpsm_s7;
+	add.u64 	%bpsm_a7, %bpsm_a7, %bpsm_w7;
+	mul.lo.u64 	%bpsm_a7, %bpsm_a7, 16;
+	add.u64 	%bpsm_a7, %bpsm_a7, 139716164190208;
+	selp.b64 	%rd_ret, %bpsm_a7, 0, %bpsm_p7;
+} // bpftime sum-map lookup
+=== sum_lookup fd 4 r64 constant
+{ // bpftime sum-map lookup, map 4
+	.reg .pred 	%bpsm_p7;
+	.reg .b32 	%bpsm_k7, %bpsm_s7, %bpsm_l7;
+	.reg .b64 	%bpsm_a7, %bpsm_w7;
+	cvt.u32.u64 	%bpsm_k7, %rd_key;
+	setp.lt.u32 	%bpsm_p7, %bpsm_k7, 33554432;
+	mov.u32 	%bpsm_s7, %smid;
+	and.b32 	%bpsm_s7, %bpsm_s7, 7;
+	shl.b32 	%bpsm_s7, %bpsm_s7, 5;
+	mul.wide.u32 	%bpsm_a7, %bpsm_k7, 256;
+	cvt.u64.u32 	%bpsm_w7, %bpsm_s7;
+	add.u64 	%bpsm_a7, %bpsm_a7, %bpsm_w7;
+	mul.lo.u64 	%bpsm_a7, %bpsm_a7, 16;
+	add.u64 	%bpsm_a7, %bpsm_a7, 139716164190208;
+	selp.b64 	%rd_ret, %bpsm_a7, 0, %bpsm_p7;
+} // bpftime sum-map lookup
+=== sum_has_copy
+100000
+=== device_array_lookup mem
+{ // bpftime device-array lookup, map 5
+	.reg .pred 	%bpda9_p<2>;
+	.reg .b32 	%bpda9_r<6>;
+	.reg .b64 	%bpda9_a<3>;
+	ld.u32 	%bpda9_r0, [%rd_key];
+	setp.lt.u32 	%bpda9_p0, %bpda9_r0, 4;
+	mov.u32 	%bpda9_r1, %tid.z;
+	mov.u32 	%bpda9_r2, %ntid.y;
+	mov.u32 	%bpda9_r3, %tid.y;
+	mad.lo.u32 	%bpda9_r1, %bpda9_r1, %bpda9_r2, %bpda9_r3;
+	mov.u32 	%bpda9_r3, %ntid.x;
+	mov.u32 	%bpda9_r4, %tid.x;
+	mad.lo.u32 	%bpda9_r1, %bpda9_r1, %bpda9_r3, %bpda9_r4;
+	mul.lo.u32 	%bpda9_r2, %bpda9_r3, %bpda9_r2;
+	mov.u32 	%bpda9_r3, %ntid.z;
+	mul.lo.u32 	%bpda9_r2, %bpda9_r2, %bpda9_r3;
+	mov.u32 	%bpda9_r3, %ctaid.z;
+	mov.u32 	%bpda9_r4, %nctaid.y;
+	mov.u32 	%bpda9_r5, %ctaid.y;
+	mad.lo.u32 	%bpda9_r3, %bpda9_r3, %bpda9_r4, %bpda9_r5;
+	mov.u32 	%bpda9_r4, %nctaid.x;
+	mul.wide.u32 	%bpda9_a0, %bpda9_r3, %bpda9_r4;
+	mov.u32 	%bpda9_r5, %ctaid.x;
+	cvt.u64.u32 	%bpda9_a1, %bpda9_r5;
+	add.u64 	%bpda9_a0, %bpda9_a0, %bpda9_a1;
+	cvt.u64.u32 	%bpda9_a1, %bpda9_r2;
+	cvt.u64.u32 	%bpda9_a2, %bpda9_r1;
+	mad.lo.u64 	%bpda9_a0, %bpda9_a0, %bpda9_a1, %bpda9_a2;
+	setp.lt.and.u64 	%bpda9_p1, %bpda9_a0, 1048576, %bpda9_p0;
+	cvt.u64.u32 	%bpda9_a1, %bpda9_r0;
+	mul.lo.u64 	%bpda9_a1, %bpda9_a1, 1048576;
+	add.u64 	%bpda9_a1, %bpda9_a1, %bpda9_a0;
+	mul.lo.u64 	%bpda9_a1, %bpda9_a1, 8;
+	add.u64 	%bpda9_a1, %bpda9_a1, 139716164190208;
+	selp.b64 	%rd_ret, %bpda9_a1, 0, %bpda9_p1;
+} // bpftime device-array lookup
+=== device_array_lookup r32
+{ // bpftime device-array lookup, map 5
+	.reg .pred 	%bpda9_p<2>;
+	.reg .b32 	%bpda9_r<6>;
+	.reg .b64 	%bpda9_a<3>;
+	mov.u32 	%bpda9_r0, %r_key;
+	setp.lt.u32 	%bpda9_p0, %bpda9_r0, 4;
+	mov.u32 	%bpda9_r1, %tid.z;
+	mov.u32 	%bpda9_r2, %ntid.y;
+	mov.u32 	%bpda9_r3, %tid.y;
+	mad.lo.u32 	%bpda9_r1, %bpda9_r1, %bpda9_r2, %bpda9_r3;
+	mov.u32 	%bpda9_r3, %ntid.x;
+	mov.u32 	%bpda9_r4, %tid.x;
+	mad.lo.u32 	%bpda9_r1, %bpda9_r1, %bpda9_r3, %bpda9_r4;
+	mul.lo.u32 	%bpda9_r2, %bpda9_r3, %bpda9_r2;
+	mov.u32 	%bpda9_r3, %ntid.z;
+	mul.lo.u32 	%bpda9_r2, %bpda9_r2, %bpda9_r3;
+	mov.u32 	%bpda9_r3, %ctaid.z;
+	mov.u32 	%bpda9_r4, %nctaid.y;
+	mov.u32 	%bpda9_r5, %ctaid.y;
+	mad.lo.u32 	%bpda9_r3, %bpda9_r3, %bpda9_r4, %bpda9_r5;
+	mov.u32 	%bpda9_r4, %nctaid.x;
+	mul.wide.u32 	%bpda9_a0, %bpda9_r3, %bpda9_r4;
+	mov.u32 	%bpda9_r5, %ctaid.x;
+	cvt.u64.u32 	%bpda9_a1, %bpda9_r5;
+	add.u64 	%bpda9_a0, %bpda9_a0, %bpda9_a1;
+	cvt.u64.u32 	%bpda9_a1, %bpda9_r2;
+	cvt.u64.u32 	%bpda9_a2, %bpda9_r1;
+	mad.lo.u64 	%bpda9_a0, %bpda9_a0, %bpda9_a1, %bpda9_a2;
+	setp.lt.and.u64 	%bpda9_p1, %bpda9_a0, 1048576, %bpda9_p0;
+	cvt.u64.u32 	%bpda9_a1, %bpda9_r0;
+	mul.lo.u64 	%bpda9_a1, %bpda9_a1, 1048576;
+	add.u64 	%bpda9_a1, %bpda9_a1, %bpda9_a0;
+	mul.lo.u64 	%bpda9_a1, %bpda9_a1, 8;
+	add.u64 	%bpda9_a1, %bpda9_a1, 139716164190208;
+	selp.b64 	%rd_ret, %bpda9_a1, 0, %bpda9_p1;
+} // bpftime device-array lookup
+=== device_array_lookup r64
+{ // bpftime device-array lookup, map 5
+	.reg .pred 	%bpda9_p<2>;
+	.reg .b32 	%bpda9_r<6>;
+	.reg .b64 	%bpda9_a<3>;
+	cvt.u32.u64 	%bpda9_r0, %rd_key;
+	setp.lt.u32 	%bpda9_p0, %bpda9_r0, 4;
+	mov.u32 	%bpda9_r1, %tid.z;
+	mov.u32 	%bpda9_r2, %ntid.y;
+	mov.u32 	%bpda9_r3, %tid.y;
+	mad.lo.u32 	%bpda9_r1, %bpda9_r1, %bpda9_r2, %bpda9_r3;
+	mov.u32 	%bpda9_r3, %ntid.x;
+	mov.u32 	%bpda9_r4, %tid.x;
+	mad.lo.u32 	%bpda9_r1, %bpda9_r1, %bpda9_r3, %bpda9_r4;
+	mul.lo.u32 	%bpda9_r2, %bpda9_r3, %bpda9_r2;
+	mov.u32 	%bpda9_r3, %ntid.z;
+	mul.lo.u32 	%bpda9_r2, %bpda9_r2, %bpda9_r3;
+	mov.u32 	%bpda9_r3, %ctaid.z;
+	mov.u32 	%bpda9_r4, %nctaid.y;
+	mov.u32 	%bpda9_r5, %ctaid.y;
+	mad.lo.u32 	%bpda9_r3, %bpda9_r3, %bpda9_r4, %bpda9_r5;
+	mov.u32 	%bpda9_r4, %nctaid.x;
+	mul.wide.u32 	%bpda9_a0, %bpda9_r3, %bpda9_r4;
+	mov.u32 	%bpda9_r5, %ctaid.x;
+	cvt.u64.u32 	%bpda9_a1, %bpda9_r5;
+	add.u64 	%bpda9_a0, %bpda9_a0, %bpda9_a1;
+	cvt.u64.u32 	%bpda9_a1, %bpda9_r2;
+	cvt.u64.u32 	%bpda9_a2, %bpda9_r1;
+	mad.lo.u64 	%bpda9_a0, %bpda9_a0, %bpda9_a1, %bpda9_a2;
+	setp.lt.and.u64 	%bpda9_p1, %bpda9_a0, 1048576, %bpda9_p0;
+	cvt.u64.u32 	%bpda9_a1, %bpda9_r0;
+	mul.lo.u64 	%bpda9_a1, %bpda9_a1, 1048576;
+	add.u64 	%bpda9_a1, %bpda9_a1, %bpda9_a0;
+	mul.lo.u64 	%bpda9_a1, %bpda9_a1, 8;
+	add.u64 	%bpda9_a1, %bpda9_a1, 139716164190208;
+	selp.b64 	%rd_ret, %bpda9_a1, 0, %bpda9_p1;
+} // bpftime device-array lookup
+=== device_array_has_copy
+10
+=== hash_lookup fd 6 mem
+{ // bpftime hash-map lookup, map 6
+	.reg .pred 	%bph_p11, %bph_q11;
+	.reg .b32 	%bph_k11, %bph_hk11, %bph_row11, %bph_s11, %bph_l11;
+	.reg .b64 	%bph_kk11, %bph_x11, %bph_a11, %bph_h11, %bph_v11, %bph_b11, %bph_m11, %bph_n11;
+	ld.u32 	%bph_k11, [%rd_key];
+	cvt.u64.u32 	%bph_kk11, %bph_k11;
+	xor.b64 	%bph_x11, %bph_kk11, 2685821657736338717;
+	mul.lo.u64 	%bph_x11, %bph_x11, -7046029254386353131;
+	shr.u64 	%bph_x11, %bph_x11, 57;
+	shl.b64 	%bph_x11, %bph_x11, 3;
+	add.u64 	%bph_a11, %bph_x11, 139716164204800;
+	cvta.to.global.u64 	%bph_a11, %bph_a11;
+	ld.relaxed.gpu.global.b64 	%bph_h11, [%bph_a11];
+	and.b64 	%bph_x11, %bph_h11, 7;
+	shr.u64 	%bph_v11, %bph_h11, 32;
+	cvt.u32.u64 	%bph_hk11, %bph_v11;
+	setp.eq.u64 	%bph_p11, %bph_x11, 2;
+	setp.eq.and.u32 	%bph_p11, %bph_hk11, %bph_k11, %bph_p11;
+	@%bph_p11 bra 	$Lbph_hit_11;
+	mov.u64 	%bph_v11, 0;
+	setp.eq.u64 	%bph_q11, %bph_x11, 0;
+	@%bph_q11 bra 	$Lbph_join_11;
+	mov.u64 	%bph_b11, 139716164190208;
+	mov.u64 	%bph_m11, 64;
+	mov.u64 	%bph_n11, 256;
+	{
+	.param .b64 	__bph_c11_a0;
+	st.param.b64 	[__bph_c11_a0], %bph_b11;
+	.param .b64 	__bph_c11_a1;
+	st.param.b64 	[__bph_c11_a1], %bph_kk11;
+	.param .b64 	__bph_c11_a2;
+	st.param.b64 	[__bph_c11_a2], %bph_m11;
+	.param .b64 	__bph_c11_a3;
+	st.param.b64 	[__bph_c11_a3], %bph_n11;
+	.param .b64 	__bph_c11_r;
+	call (__bph_c11_r), __bpftime_devhash_lookup, (__bph_c11_a0, __bph_c11_a1, __bph_c11_a2, __bph_c11_a3);
+	ld.param.b64 	%bph_v11, [__bph_c11_r];
+	}
+	bra.uni 	$Lbph_join_11;
+$Lbph_hit_11:
+	shr.u64 	%bph_x11, %bph_h11, 3;
+	cvt.u32.u64 	%bph_row11, %bph_x11;
+	and.b32 	%bph_row11, %bph_row11, 536870911;
+	mov.u32 	%bph_s11, %smid;
+	and.b32 	%bph_s11, %bph_s11, 7;
+	shl.b32 	%bph_s11, %bph_s11, 5;
+	mov.u32 	%bph_l11, %laneid;
+	or.b32 	%bph_s11, %bph_s11, %bph_l11;
+	mad.lo.u32 	%bph_s11, %bph_row11, 256, %bph_s11;
+	mul.wide.u32 	%bph_x11, %bph_s11, 8;
+	add.u64 	%bph_v11, %bph_x11, 139716164205824;
+$Lbph_join_11:
+	mov.u64 	%rd_ret, %bph_v11;
+} // bpftime hash-map lookup
+=== hash_lookup fd 6 r32
+{ // bpftime hash-map lookup, map 6
+	.reg .pred 	%bph_p11, %bph_q11;
+	.reg .b32 	%bph_k11, %bph_hk11, %bph_row11, %bph_s11, %bph_l11;
+	.reg .b64 	%bph_kk11, %bph_x11, %bph_a11, %bph_h11, %bph_v11, %bph_b11, %bph_m11, %bph_n11;
+	mov.u32 	%bph_k11, %r_key;
+	cvt.u64.u32 	%bph_kk11, %bph_k11;
+	xor.b64 	%bph_x11, %bph_kk11, 2685821657736338717;
+	mul.lo.u64 	%bph_x11, %bph_x11, -7046029254386353131;
+	shr.u64 	%bph_x11, %bph_x11, 57;
+	shl.b64 	%bph_x11, %bph_x11, 3;
+	add.u64 	%bph_a11, %bph_x11, 139716164204800;
+	cvta.to.global.u64 	%bph_a11, %bph_a11;
+	ld.relaxed.gpu.global.b64 	%bph_h11, [%bph_a11];
+	and.b64 	%bph_x11, %bph_h11, 7;
+	shr.u64 	%bph_v11, %bph_h11, 32;
+	cvt.u32.u64 	%bph_hk11, %bph_v11;
+	setp.eq.u64 	%bph_p11, %bph_x11, 2;
+	setp.eq.and.u32 	%bph_p11, %bph_hk11, %bph_k11, %bph_p11;
+	@%bph_p11 bra 	$Lbph_hit_11;
+	mov.u64 	%bph_v11, 0;
+	setp.eq.u64 	%bph_q11, %bph_x11, 0;
+	@%bph_q11 bra 	$Lbph_join_11;
+	mov.u64 	%bph_b11, 139716164190208;
+	mov.u64 	%bph_m11, 64;
+	mov.u64 	%bph_n11, 256;
+	{
+	.param .b64 	__bph_c11_a0;
+	st.param.b64 	[__bph_c11_a0], %bph_b11;
+	.param .b64 	__bph_c11_a1;
+	st.param.b64 	[__bph_c11_a1], %bph_kk11;
+	.param .b64 	__bph_c11_a2;
+	st.param.b64 	[__bph_c11_a2], %bph_m11;
+	.param .b64 	__bph_c11_a3;
+	st.param.b64 	[__bph_c11_a3], %bph_n11;
+	.param .b64 	__bph_c11_r;
+	call (__bph_c11_r), __bpftime_devhash_lookup, (__bph_c11_a0, __bph_c11_a1, __bph_c11_a2, __bph_c11_a3);
+	ld.param.b64 	%bph_v11, [__bph_c11_r];
+	}
+	bra.uni 	$Lbph_join_11;
+$Lbph_hit_11:
+	shr.u64 	%bph_x11, %bph_h11, 3;
+	cvt.u32.u64 	%bph_row11, %bph_x11;
+	and.b32 	%bph_row11, %bph_row11, 536870911;
+	mov.u32 	%bph_s11, %smid;
+	and.b32 	%bph_s11, %bph_s11, 7;
+	shl.b32 	%bph_s11, %bph_s11, 5;
+	mov.u32 	%bph_l11, %laneid;
+	or.b32 	%bph_s11, %bph_s11, %bph_l11;
+	mad.lo.u32 	%bph_s11, %bph_row11, 256, %bph_s11;
+	mul.wide.u32 	%bph_x11, %bph_s11, 8;
+	add.u64 	%bph_v11, %bph_x11, 139716164205824;
+$Lbph_join_11:
+	mov.u64 	%rd_ret, %bph_v11;
+} // bpftime hash-map lookup
+=== hash_lookup fd 6 r64
+{ // bpftime hash-map lookup, map 6
+	.reg .pred 	%bph_p11, %bph_q11;
+	.reg .b32 	%bph_k11, %bph_hk11, %bph_row11, %bph_s11, %bph_l11;
+	.reg .b64 	%bph_kk11, %bph_x11, %bph_a11, %bph_h11, %bph_v11, %bph_b11, %bph_m11, %bph_n11;
+	cvt.u32.u64 	%bph_k11, %rd_key;
+	cvt.u64.u32 	%bph_kk11, %bph_k11;
+	xor.b64 	%bph_x11, %bph_kk11, 2685821657736338717;
+	mul.lo.u64 	%bph_x11, %bph_x11, -7046029254386353131;
+	shr.u64 	%bph_x11, %bph_x11, 57;
+	shl.b64 	%bph_x11, %bph_x11, 3;
+	add.u64 	%bph_a11, %bph_x11, 139716164204800;
+	cvta.to.global.u64 	%bph_a11, %bph_a11;
+	ld.relaxed.gpu.global.b64 	%bph_h11, [%bph_a11];
+	and.b64 	%bph_x11, %bph_h11, 7;
+	shr.u64 	%bph_v11, %bph_h11, 32;
+	cvt.u32.u64 	%bph_hk11, %bph_v11;
+	setp.eq.u64 	%bph_p11, %bph_x11, 2;
+	setp.eq.and.u32 	%bph_p11, %bph_hk11, %bph_k11, %bph_p11;
+	@%bph_p11 bra 	$Lbph_hit_11;
+	mov.u64 	%bph_v11, 0;
+	setp.eq.u64 	%bph_q11, %bph_x11, 0;
+	@%bph_q11 bra 	$Lbph_join_11;
+	mov.u64 	%bph_b11, 139716164190208;
+	mov.u64 	%bph_m11, 64;
+	mov.u64 	%bph_n11, 256;
+	{
+	.param .b64 	__bph_c11_a0;
+	st.param.b64 	[__bph_c11_a0], %bph_b11;
+	.param .b64 	__bph_c11_a1;
+	st.param.b64 	[__bph_c11_a1], %bph_kk11;
+	.param .b64 	__bph_c11_a2;
+	st.param.b64 	[__bph_c11_a2], %bph_m11;
+	.param .b64 	__bph_c11_a3;
+	st.param.b64 	[__bph_c11_a3], %bph_n11;
+	.param .b64 	__bph_c11_r;
+	call (__bph_c11_r), __bpftime_devhash_lookup, (__bph_c11_a0, __bph_c11_a1, __bph_c11_a2, __bph_c11_a3);
+	ld.param.b64 	%bph_v11, [__bph_c11_r];
+	}
+	bra.uni 	$Lbph_join_11;
+$Lbph_hit_11:
+	shr.u64 	%bph_x11, %bph_h11, 3;
+	cvt.u32.u64 	%bph_row11, %bph_x11;
+	and.b32 	%bph_row11, %bph_row11, 536870911;
+	mov.u32 	%bph_s11, %smid;
+	and.b32 	%bph_s11, %bph_s11, 7;
+	shl.b32 	%bph_s11, %bph_s11, 5;
+	mov.u32 	%bph_l11, %laneid;
+	or.b32 	%bph_s11, %bph_s11, %bph_l11;
+	mad.lo.u32 	%bph_s11, %bph_row11, 256, %bph_s11;
+	mul.wide.u32 	%bph_x11, %bph_s11, 8;
+	add.u64 	%bph_v11, %bph_x11, 139716164205824;
+$Lbph_join_11:
+	mov.u64 	%rd_ret, %bph_v11;
+} // bpftime hash-map lookup
+=== hash_lookup fd 6 word
+{ // bpftime hash-map lookup, map 6
+	.reg .pred 	%bph_p12, %bph_q12;
+	.reg .b32 	%bph_k12, %bph_hk12, %bph_row12, %bph_s12, %bph_l12;
+	.reg .b64 	%bph_kk12, %bph_x12, %bph_a12, %bph_h12, %bph_v12, %bph_b12, %bph_m12, %bph_n12;
+	mov.u32 	%bph_k12, %r_key;
+	cvt.u64.u32 	%bph_kk12, %bph_k12;
+	ld.const.b64 	%bph_h12, [bph_word_3];
+	and.b64 	%bph_x12, %bph_h12, 7;
+	shr.u64 	%bph_v12, %bph_h12, 32;
+	cvt.u32.u64 	%bph_hk12, %bph_v12;
+	setp.eq.u64 	%bph_p12, %bph_x12, 2;
+	setp.eq.and.u32 	%bph_p12, %bph_hk12, 3, %bph_p12;
+	@%bph_p12 bra 	$Lbph_hit_12;
+	xor.b64 	%bph_x12, %bph_kk12, 2685821657736338717;
+	mul.lo.u64 	%bph_x12, %bph_x12, -7046029254386353131;
+	shr.u64 	%bph_x12, %bph_x12, 57;
+	shl.b64 	%bph_x12, %bph_x12, 3;
+	add.u64 	%bph_a12, %bph_x12, 139716164204800;
+	cvta.to.global.u64 	%bph_a12, %bph_a12;
+	ld.relaxed.gpu.global.b64 	%bph_h12, [%bph_a12];
+	and.b64 	%bph_x12, %bph_h12, 7;
+	shr.u64 	%bph_v12, %bph_h12, 32;
+	cvt.u32.u64 	%bph_hk12, %bph_v12;
+	setp.eq.u64 	%bph_p12, %bph_x12, 2;
+	setp.eq.and.u32 	%bph_p12, %bph_hk12, %bph_k12, %bph_p12;
+	@%bph_p12 bra 	$Lbph_hit_12;
+	mov.u64 	%bph_v12, 0;
+	setp.eq.u64 	%bph_q12, %bph_x12, 0;
+	@%bph_q12 bra 	$Lbph_join_12;
+	mov.u64 	%bph_b12, 139716164190208;
+	mov.u64 	%bph_m12, 64;
+	mov.u64 	%bph_n12, 256;
+	{
+	.param .b64 	__bph_c12_a0;
+	st.param.b64 	[__bph_c12_a0], %bph_b12;
+	.param .b64 	__bph_c12_a1;
+	st.param.b64 	[__bph_c12_a1], %bph_kk12;
+	.param .b64 	__bph_c12_a2;
+	st.param.b64 	[__bph_c12_a2], %bph_m12;
+	.param .b64 	__bph_c12_a3;
+	st.param.b64 	[__bph_c12_a3], %bph_n12;
+	.param .b64 	__bph_c12_r;
+	call (__bph_c12_r), __bpftime_devhash_lookup, (__bph_c12_a0, __bph_c12_a1, __bph_c12_a2, __bph_c12_a3);
+	ld.param.b64 	%bph_v12, [__bph_c12_r];
+	}
+	bra.uni 	$Lbph_join_12;
+$Lbph_hit_12:
+	shr.u64 	%bph_x12, %bph_h12, 3;
+	cvt.u32.u64 	%bph_row12, %bph_x12;
+	and.b32 	%bph_row12, %bph_row12, 536870911;
+	mov.u32 	%bph_s12, %smid;
+	and.b32 	%bph_s12, %bph_s12, 7;
+	shl.b32 	%bph_s12, %bph_s12, 5;
+	mov.u32 	%bph_l12, %laneid;
+	or.b32 	%bph_s12, %bph_s12, %bph_l12;
+	mad.lo.u32 	%bph_s12, %bph_row12, 256, %bph_s12;
+	mul.wide.u32 	%bph_x12, %bph_s12, 8;
+	add.u64 	%bph_v12, %bph_x12, 139716164205824;
+$Lbph_join_12:
+	mov.u64 	%rd_ret, %bph_v12;
+} // bpftime hash-map lookup
+=== hash_update fd 6 mem
+{ // bpftime hash-map update, map 6
+	.reg .b32 	%bphu_k13;
+	.reg .b64 	%bphu_kk13, %bphu_b13, %bphu_m13, %bphu_n13, %bphu_v13, %bphu_f13;
+	ld.u32 	%bphu_k13, [%rd_key];
+	cvt.u64.u32 	%bphu_kk13, %bphu_k13;
+	mov.u64 	%bphu_b13, 139716164190208;
+	mov.u64 	%bphu_m13, 64;
+	mov.u64 	%bphu_n13, 256;
+	mov.u64 	%bphu_v13, %rd_val;
+	mov.u64 	%bphu_f13, 0;
+	{
+	.param .b64 	__bphu_c13_a0;
+	st.param.b64 	[__bphu_c13_a0], %bphu_b13;
+	.param .b64 	__bphu_c13_a1;
+	st.param.b64 	[__bphu_c13_a1], %bphu_kk13;
+	.param .b64 	__bphu_c13_a2;
+	st.param.b64 	[__bphu_c13_a2], %bphu_v13;
+	.param .b64 	__bphu_c13_a3;
+	st.param.b64 	[__bphu_c13_a3], %bphu_f13;
+	.param .b64 	__bphu_c13_a4;
+	st.param.b64 	[__bphu_c13_a4], %bphu_m13;
+	.param .b64 	__bphu_c13_a5;
+	st.param.b64 	[__bphu_c13_a5], %bphu_n13;
+	.param .b64 	__bphu_c13_r;
+	call (__bphu_c13_r), __bpftime_devhash_insert, (__bphu_c13_a0, __bphu_c13_a1, __bphu_c13_a2, __bphu_c13_a3, __bphu_c13_a4, __bphu_c13_a5);
+	ld.param.b64 	%rd_ret, [__bphu_c13_r];
+	}
+} // bpftime hash-map update
+=== hash_update fd 6 r32
+{ // bpftime hash-map update, map 6
+	.reg .b32 	%bphu_k13;
+	.reg .b64 	%bphu_kk13, %bphu_b13, %bphu_m13, %bphu_n13, %bphu_v13, %bphu_f13;
+	mov.u32 	%bphu_k13, %r_key;
+	cvt.u64.u32 	%bphu_kk13, %bphu_k13;
+	mov.u64 	%bphu_b13, 139716164190208;
+	mov.u64 	%bphu_m13, 64;
+	mov.u64 	%bphu_n13, 256;
+	mov.u64 	%bphu_v13, %rd_val;
+	mov.u64 	%bphu_f13, 0;
+	{
+	.param .b64 	__bphu_c13_a0;
+	st.param.b64 	[__bphu_c13_a0], %bphu_b13;
+	.param .b64 	__bphu_c13_a1;
+	st.param.b64 	[__bphu_c13_a1], %bphu_kk13;
+	.param .b64 	__bphu_c13_a2;
+	st.param.b64 	[__bphu_c13_a2], %bphu_v13;
+	.param .b64 	__bphu_c13_a3;
+	st.param.b64 	[__bphu_c13_a3], %bphu_f13;
+	.param .b64 	__bphu_c13_a4;
+	st.param.b64 	[__bphu_c13_a4], %bphu_m13;
+	.param .b64 	__bphu_c13_a5;
+	st.param.b64 	[__bphu_c13_a5], %bphu_n13;
+	.param .b64 	__bphu_c13_r;
+	call (__bphu_c13_r), __bpftime_devhash_insert, (__bphu_c13_a0, __bphu_c13_a1, __bphu_c13_a2, __bphu_c13_a3, __bphu_c13_a4, __bphu_c13_a5);
+	ld.param.b64 	%rd_ret, [__bphu_c13_r];
+	}
+} // bpftime hash-map update
+=== hash_update fd 6 r64
+{ // bpftime hash-map update, map 6
+	.reg .b32 	%bphu_k13;
+	.reg .b64 	%bphu_kk13, %bphu_b13, %bphu_m13, %bphu_n13, %bphu_v13, %bphu_f13;
+	cvt.u32.u64 	%bphu_k13, %rd_key;
+	cvt.u64.u32 	%bphu_kk13, %bphu_k13;
+	mov.u64 	%bphu_b13, 139716164190208;
+	mov.u64 	%bphu_m13, 64;
+	mov.u64 	%bphu_n13, 256;
+	mov.u64 	%bphu_v13, %rd_val;
+	mov.u64 	%bphu_f13, 0;
+	{
+	.param .b64 	__bphu_c13_a0;
+	st.param.b64 	[__bphu_c13_a0], %bphu_b13;
+	.param .b64 	__bphu_c13_a1;
+	st.param.b64 	[__bphu_c13_a1], %bphu_kk13;
+	.param .b64 	__bphu_c13_a2;
+	st.param.b64 	[__bphu_c13_a2], %bphu_v13;
+	.param .b64 	__bphu_c13_a3;
+	st.param.b64 	[__bphu_c13_a3], %bphu_f13;
+	.param .b64 	__bphu_c13_a4;
+	st.param.b64 	[__bphu_c13_a4], %bphu_m13;
+	.param .b64 	__bphu_c13_a5;
+	st.param.b64 	[__bphu_c13_a5], %bphu_n13;
+	.param .b64 	__bphu_c13_r;
+	call (__bphu_c13_r), __bpftime_devhash_insert, (__bphu_c13_a0, __bphu_c13_a1, __bphu_c13_a2, __bphu_c13_a3, __bphu_c13_a4, __bphu_c13_a5);
+	ld.param.b64 	%rd_ret, [__bphu_c13_r];
+	}
+} // bpftime hash-map update
+=== hash_lookup fd 7 mem
+{ // bpftime hash-map lookup, map 7
+	.reg .pred 	%bph_p11, %bph_q11;
+	.reg .b32 	%bph_k11, %bph_hk11, %bph_row11, %bph_s11, %bph_l11;
+	.reg .b64 	%bph_kk11, %bph_x11, %bph_a11, %bph_h11, %bph_v11, %bph_b11, %bph_m11, %bph_n11;
+	ld.u32 	%bph_k11, [%rd_key];
+	cvt.u64.u32 	%bph_kk11, %bph_k11;
+	xor.b64 	%bph_x11, %bph_kk11, 2685821657736338717;
+	mul.lo.u64 	%bph_x11, %bph_x11, -7046029254386353131;
+	shr.u64 	%bph_x11, %bph_x11, 51;
+	shl.b64 	%bph_x11, %bph_x11, 3;
+	add.u64 	%bph_a11, %bph_x11, 139716164204800;
+	cvta.to.global.u64 	%bph_a11, %bph_a11;
+	ld.relaxed.gpu.global.b64 	%bph_h11, [%bph_a11];
+	and.b64 	%bph_x11, %bph_h11, 7;
+	shr.u64 	%bph_v11, %bph_h11, 32;
+	cvt.u32.u64 	%bph_hk11, %bph_v11;
+	setp.eq.u64 	%bph_p11, %bph_x11, 2;
+	setp.eq.and.u32 	%bph_p11, %bph_hk11, %bph_k11, %bph_p11;
+	@%bph_p11 bra 	$Lbph_hit_11;
+	mov.u64 	%bph_v11, 0;
+	setp.eq.u64 	%bph_q11, %bph_x11, 0;
+	@%bph_q11 bra 	$Lbph_join_11;
+	mov.u64 	%bph_b11, 139716164190208;
+	mov.u64 	%bph_m11, 4096;
+	mov.u64 	%bph_n11, 256;
+	{
+	.param .b64 	__bph_c11_a0;
+	st.param.b64 	[__bph_c11_a0], %bph_b11;
+	.param .b64 	__bph_c11_a1;
+	st.param.b64 	[__bph_c11_a1], %bph_kk11;
+	.param .b64 	__bph_c11_a2;
+	st.param.b64 	[__bph_c11_a2], %bph_m11;
+	.param .b64 	__bph_c11_a3;
+	st.param.b64 	[__bph_c11_a3], %bph_n11;
+	.param .b64 	__bph_c11_r;
+	call (__bph_c11_r), __bpftime_devhash_lookup, (__bph_c11_a0, __bph_c11_a1, __bph_c11_a2, __bph_c11_a3);
+	ld.param.b64 	%bph_v11, [__bph_c11_r];
+	}
+	bra.uni 	$Lbph_join_11;
+$Lbph_hit_11:
+	shr.u64 	%bph_x11, %bph_h11, 3;
+	cvt.u32.u64 	%bph_row11, %bph_x11;
+	and.b32 	%bph_row11, %bph_row11, 536870911;
+	mov.u32 	%bph_s11, %smid;
+	and.b32 	%bph_s11, %bph_s11, 7;
+	shl.b32 	%bph_s11, %bph_s11, 5;
+	mov.u32 	%bph_l11, %laneid;
+	or.b32 	%bph_s11, %bph_s11, %bph_l11;
+	setp.lt.u32 	%bph_q11, %bph_row11, 512;
+	sub.u32 	%bph_l11, %bph_row11, 512;
+	mul.wide.u32 	%bph_a11, %bph_l11, 8;
+	add.u64 	%bph_a11, %bph_a11, 139716165318912;
+	mad.lo.u32 	%bph_s11, %bph_row11, 256, %bph_s11;
+	mul.wide.u32 	%bph_x11, %bph_s11, 8;
+	add.u64 	%bph_v11, %bph_x11, 139716164270336;
+	selp.b64 	%bph_v11, %bph_v11, %bph_a11, %bph_q11;
+$Lbph_join_11:
+	mov.u64 	%rd_ret, %bph_v11;
+} // bpftime hash-map lookup
+=== hash_lookup fd 7 r32
+{ // bpftime hash-map lookup, map 7
+	.reg .pred 	%bph_p11, %bph_q11;
+	.reg .b32 	%bph_k11, %bph_hk11, %bph_row11, %bph_s11, %bph_l11;
+	.reg .b64 	%bph_kk11, %bph_x11, %bph_a11, %bph_h11, %bph_v11, %bph_b11, %bph_m11, %bph_n11;
+	mov.u32 	%bph_k11, %r_key;
+	cvt.u64.u32 	%bph_kk11, %bph_k11;
+	xor.b64 	%bph_x11, %bph_kk11, 2685821657736338717;
+	mul.lo.u64 	%bph_x11, %bph_x11, -7046029254386353131;
+	shr.u64 	%bph_x11, %bph_x11, 51;
+	shl.b64 	%bph_x11, %bph_x11, 3;
+	add.u64 	%bph_a11, %bph_x11, 139716164204800;
+	cvta.to.global.u64 	%bph_a11, %bph_a11;
+	ld.relaxed.gpu.global.b64 	%bph_h11, [%bph_a11];
+	and.b64 	%bph_x11, %bph_h11, 7;
+	shr.u64 	%bph_v11, %bph_h11, 32;
+	cvt.u32.u64 	%bph_hk11, %bph_v11;
+	setp.eq.u64 	%bph_p11, %bph_x11, 2;
+	setp.eq.and.u32 	%bph_p11, %bph_hk11, %bph_k11, %bph_p11;
+	@%bph_p11 bra 	$Lbph_hit_11;
+	mov.u64 	%bph_v11, 0;
+	setp.eq.u64 	%bph_q11, %bph_x11, 0;
+	@%bph_q11 bra 	$Lbph_join_11;
+	mov.u64 	%bph_b11, 139716164190208;
+	mov.u64 	%bph_m11, 4096;
+	mov.u64 	%bph_n11, 256;
+	{
+	.param .b64 	__bph_c11_a0;
+	st.param.b64 	[__bph_c11_a0], %bph_b11;
+	.param .b64 	__bph_c11_a1;
+	st.param.b64 	[__bph_c11_a1], %bph_kk11;
+	.param .b64 	__bph_c11_a2;
+	st.param.b64 	[__bph_c11_a2], %bph_m11;
+	.param .b64 	__bph_c11_a3;
+	st.param.b64 	[__bph_c11_a3], %bph_n11;
+	.param .b64 	__bph_c11_r;
+	call (__bph_c11_r), __bpftime_devhash_lookup, (__bph_c11_a0, __bph_c11_a1, __bph_c11_a2, __bph_c11_a3);
+	ld.param.b64 	%bph_v11, [__bph_c11_r];
+	}
+	bra.uni 	$Lbph_join_11;
+$Lbph_hit_11:
+	shr.u64 	%bph_x11, %bph_h11, 3;
+	cvt.u32.u64 	%bph_row11, %bph_x11;
+	and.b32 	%bph_row11, %bph_row11, 536870911;
+	mov.u32 	%bph_s11, %smid;
+	and.b32 	%bph_s11, %bph_s11, 7;
+	shl.b32 	%bph_s11, %bph_s11, 5;
+	mov.u32 	%bph_l11, %laneid;
+	or.b32 	%bph_s11, %bph_s11, %bph_l11;
+	setp.lt.u32 	%bph_q11, %bph_row11, 512;
+	sub.u32 	%bph_l11, %bph_row11, 512;
+	mul.wide.u32 	%bph_a11, %bph_l11, 8;
+	add.u64 	%bph_a11, %bph_a11, 139716165318912;
+	mad.lo.u32 	%bph_s11, %bph_row11, 256, %bph_s11;
+	mul.wide.u32 	%bph_x11, %bph_s11, 8;
+	add.u64 	%bph_v11, %bph_x11, 139716164270336;
+	selp.b64 	%bph_v11, %bph_v11, %bph_a11, %bph_q11;
+$Lbph_join_11:
+	mov.u64 	%rd_ret, %bph_v11;
+} // bpftime hash-map lookup
+=== hash_lookup fd 7 r64
+{ // bpftime hash-map lookup, map 7
+	.reg .pred 	%bph_p11, %bph_q11;
+	.reg .b32 	%bph_k11, %bph_hk11, %bph_row11, %bph_s11, %bph_l11;
+	.reg .b64 	%bph_kk11, %bph_x11, %bph_a11, %bph_h11, %bph_v11, %bph_b11, %bph_m11, %bph_n11;
+	cvt.u32.u64 	%bph_k11, %rd_key;
+	cvt.u64.u32 	%bph_kk11, %bph_k11;
+	xor.b64 	%bph_x11, %bph_kk11, 2685821657736338717;
+	mul.lo.u64 	%bph_x11, %bph_x11, -7046029254386353131;
+	shr.u64 	%bph_x11, %bph_x11, 51;
+	shl.b64 	%bph_x11, %bph_x11, 3;
+	add.u64 	%bph_a11, %bph_x11, 139716164204800;
+	cvta.to.global.u64 	%bph_a11, %bph_a11;
+	ld.relaxed.gpu.global.b64 	%bph_h11, [%bph_a11];
+	and.b64 	%bph_x11, %bph_h11, 7;
+	shr.u64 	%bph_v11, %bph_h11, 32;
+	cvt.u32.u64 	%bph_hk11, %bph_v11;
+	setp.eq.u64 	%bph_p11, %bph_x11, 2;
+	setp.eq.and.u32 	%bph_p11, %bph_hk11, %bph_k11, %bph_p11;
+	@%bph_p11 bra 	$Lbph_hit_11;
+	mov.u64 	%bph_v11, 0;
+	setp.eq.u64 	%bph_q11, %bph_x11, 0;
+	@%bph_q11 bra 	$Lbph_join_11;
+	mov.u64 	%bph_b11, 139716164190208;
+	mov.u64 	%bph_m11, 4096;
+	mov.u64 	%bph_n11, 256;
+	{
+	.param .b64 	__bph_c11_a0;
+	st.param.b64 	[__bph_c11_a0], %bph_b11;
+	.param .b64 	__bph_c11_a1;
+	st.param.b64 	[__bph_c11_a1], %bph_kk11;
+	.param .b64 	__bph_c11_a2;
+	st.param.b64 	[__bph_c11_a2], %bph_m11;
+	.param .b64 	__bph_c11_a3;
+	st.param.b64 	[__bph_c11_a3], %bph_n11;
+	.param .b64 	__bph_c11_r;
+	call (__bph_c11_r), __bpftime_devhash_lookup, (__bph_c11_a0, __bph_c11_a1, __bph_c11_a2, __bph_c11_a3);
+	ld.param.b64 	%bph_v11, [__bph_c11_r];
+	}
+	bra.uni 	$Lbph_join_11;
+$Lbph_hit_11:
+	shr.u64 	%bph_x11, %bph_h11, 3;
+	cvt.u32.u64 	%bph_row11, %bph_x11;
+	and.b32 	%bph_row11, %bph_row11, 536870911;
+	mov.u32 	%bph_s11, %smid;
+	and.b32 	%bph_s11, %bph_s11, 7;
+	shl.b32 	%bph_s11, %bph_s11, 5;
+	mov.u32 	%bph_l11, %laneid;
+	or.b32 	%bph_s11, %bph_s11, %bph_l11;
+	setp.lt.u32 	%bph_q11, %bph_row11, 512;
+	sub.u32 	%bph_l11, %bph_row11, 512;
+	mul.wide.u32 	%bph_a11, %bph_l11, 8;
+	add.u64 	%bph_a11, %bph_a11, 139716165318912;
+	mad.lo.u32 	%bph_s11, %bph_row11, 256, %bph_s11;
+	mul.wide.u32 	%bph_x11, %bph_s11, 8;
+	add.u64 	%bph_v11, %bph_x11, 139716164270336;
+	selp.b64 	%bph_v11, %bph_v11, %bph_a11, %bph_q11;
+$Lbph_join_11:
+	mov.u64 	%rd_ret, %bph_v11;
+} // bpftime hash-map lookup
+=== hash_lookup fd 7 word
+{ // bpftime hash-map lookup, map 7
+	.reg .pred 	%bph_p12, %bph_q12;
+	.reg .b32 	%bph_k12, %bph_hk12, %bph_row12, %bph_s12, %bph_l12;
+	.reg .b64 	%bph_kk12, %bph_x12, %bph_a12, %bph_h12, %bph_v12, %bph_b12, %bph_m12, %bph_n12;
+	mov.u32 	%bph_k12, %r_key;
+	cvt.u64.u32 	%bph_kk12, %bph_k12;
+	ld.const.b64 	%bph_h12, [bph_word_3];
+	and.b64 	%bph_x12, %bph_h12, 7;
+	shr.u64 	%bph_v12, %bph_h12, 32;
+	cvt.u32.u64 	%bph_hk12, %bph_v12;
+	setp.eq.u64 	%bph_p12, %bph_x12, 2;
+	setp.eq.and.u32 	%bph_p12, %bph_hk12, 3, %bph_p12;
+	@%bph_p12 bra 	$Lbph_hit_12;
+	xor.b64 	%bph_x12, %bph_kk12, 2685821657736338717;
+	mul.lo.u64 	%bph_x12, %bph_x12, -7046029254386353131;
+	shr.u64 	%bph_x12, %bph_x12, 51;
+	shl.b64 	%bph_x12, %bph_x12, 3;
+	add.u64 	%bph_a12, %bph_x12, 139716164204800;
+	cvta.to.global.u64 	%bph_a12, %bph_a12;
+	ld.relaxed.gpu.global.b64 	%bph_h12, [%bph_a12];
+	and.b64 	%bph_x12, %bph_h12, 7;
+	shr.u64 	%bph_v12, %bph_h12, 32;
+	cvt.u32.u64 	%bph_hk12, %bph_v12;
+	setp.eq.u64 	%bph_p12, %bph_x12, 2;
+	setp.eq.and.u32 	%bph_p12, %bph_hk12, %bph_k12, %bph_p12;
+	@%bph_p12 bra 	$Lbph_hit_12;
+	mov.u64 	%bph_v12, 0;
+	setp.eq.u64 	%bph_q12, %bph_x12, 0;
+	@%bph_q12 bra 	$Lbph_join_12;
+	mov.u64 	%bph_b12, 139716164190208;
+	mov.u64 	%bph_m12, 4096;
+	mov.u64 	%bph_n12, 256;
+	{
+	.param .b64 	__bph_c12_a0;
+	st.param.b64 	[__bph_c12_a0], %bph_b12;
+	.param .b64 	__bph_c12_a1;
+	st.param.b64 	[__bph_c12_a1], %bph_kk12;
+	.param .b64 	__bph_c12_a2;
+	st.param.b64 	[__bph_c12_a2], %bph_m12;
+	.param .b64 	__bph_c12_a3;
+	st.param.b64 	[__bph_c12_a3], %bph_n12;
+	.param .b64 	__bph_c12_r;
+	call (__bph_c12_r), __bpftime_devhash_lookup, (__bph_c12_a0, __bph_c12_a1, __bph_c12_a2, __bph_c12_a3);
+	ld.param.b64 	%bph_v12, [__bph_c12_r];
+	}
+	bra.uni 	$Lbph_join_12;
+$Lbph_hit_12:
+	shr.u64 	%bph_x12, %bph_h12, 3;
+	cvt.u32.u64 	%bph_row12, %bph_x12;
+	and.b32 	%bph_row12, %bph_row12, 536870911;
+	mov.u32 	%bph_s12, %smid;
+	and.b32 	%bph_s12, %bph_s12, 7;
+	shl.b32 	%bph_s12, %bph_s12, 5;
+	mov.u32 	%bph_l12, %laneid;
+	or.b32 	%bph_s12, %bph_s12, %bph_l12;
+	setp.lt.u32 	%bph_q12, %bph_row12, 512;
+	sub.u32 	%bph_l12, %bph_row12, 512;
+	mul.wide.u32 	%bph_a12, %bph_l12, 8;
+	add.u64 	%bph_a12, %bph_a12, 139716165318912;
+	mad.lo.u32 	%bph_s12, %bph_row12, 256, %bph_s12;
+	mul.wide.u32 	%bph_x12, %bph_s12, 8;
+	add.u64 	%bph_v12, %bph_x12, 139716164270336;
+	selp.b64 	%bph_v12, %bph_v12, %bph_a12, %bph_q12;
+$Lbph_join_12:
+	mov.u64 	%rd_ret, %bph_v12;
+} // bpftime hash-map lookup
+=== hash_update fd 7 mem
+{ // bpftime hash-map update, map 7
+	.reg .b32 	%bphu_k13;
+	.reg .b64 	%bphu_kk13, %bphu_b13, %bphu_m13, %bphu_n13, %bphu_v13, %bphu_f13;
+	ld.u32 	%bphu_k13, [%rd_key];
+	cvt.u64.u32 	%bphu_kk13, %bphu_k13;
+	mov.u64 	%bphu_b13, 139716164190208;
+	mov.u64 	%bphu_m13, 4096;
+	mov.u64 	%bphu_n13, 256;
+	mov.u64 	%bphu_v13, %rd_val;
+	mov.u64 	%bphu_f13, 0;
+	{
+	.param .b64 	__bphu_c13_a0;
+	st.param.b64 	[__bphu_c13_a0], %bphu_b13;
+	.param .b64 	__bphu_c13_a1;
+	st.param.b64 	[__bphu_c13_a1], %bphu_kk13;
+	.param .b64 	__bphu_c13_a2;
+	st.param.b64 	[__bphu_c13_a2], %bphu_v13;
+	.param .b64 	__bphu_c13_a3;
+	st.param.b64 	[__bphu_c13_a3], %bphu_f13;
+	.param .b64 	__bphu_c13_a4;
+	st.param.b64 	[__bphu_c13_a4], %bphu_m13;
+	.param .b64 	__bphu_c13_a5;
+	st.param.b64 	[__bphu_c13_a5], %bphu_n13;
+	.param .b64 	__bphu_c13_r;
+	call (__bphu_c13_r), __bpftime_devhash_insert, (__bphu_c13_a0, __bphu_c13_a1, __bphu_c13_a2, __bphu_c13_a3, __bphu_c13_a4, __bphu_c13_a5);
+	ld.param.b64 	%rd_ret, [__bphu_c13_r];
+	}
+} // bpftime hash-map update
+=== hash_update fd 7 r32
+{ // bpftime hash-map update, map 7
+	.reg .b32 	%bphu_k13;
+	.reg .b64 	%bphu_kk13, %bphu_b13, %bphu_m13, %bphu_n13, %bphu_v13, %bphu_f13;
+	mov.u32 	%bphu_k13, %r_key;
+	cvt.u64.u32 	%bphu_kk13, %bphu_k13;
+	mov.u64 	%bphu_b13, 139716164190208;
+	mov.u64 	%bphu_m13, 4096;
+	mov.u64 	%bphu_n13, 256;
+	mov.u64 	%bphu_v13, %rd_val;
+	mov.u64 	%bphu_f13, 0;
+	{
+	.param .b64 	__bphu_c13_a0;
+	st.param.b64 	[__bphu_c13_a0], %bphu_b13;
+	.param .b64 	__bphu_c13_a1;
+	st.param.b64 	[__bphu_c13_a1], %bphu_kk13;
+	.param .b64 	__bphu_c13_a2;
+	st.param.b64 	[__bphu_c13_a2], %bphu_v13;
+	.param .b64 	__bphu_c13_a3;
+	st.param.b64 	[__bphu_c13_a3], %bphu_f13;
+	.param .b64 	__bphu_c13_a4;
+	st.param.b64 	[__bphu_c13_a4], %bphu_m13;
+	.param .b64 	__bphu_c13_a5;
+	st.param.b64 	[__bphu_c13_a5], %bphu_n13;
+	.param .b64 	__bphu_c13_r;
+	call (__bphu_c13_r), __bpftime_devhash_insert, (__bphu_c13_a0, __bphu_c13_a1, __bphu_c13_a2, __bphu_c13_a3, __bphu_c13_a4, __bphu_c13_a5);
+	ld.param.b64 	%rd_ret, [__bphu_c13_r];
+	}
+} // bpftime hash-map update
+=== hash_update fd 7 r64
+{ // bpftime hash-map update, map 7
+	.reg .b32 	%bphu_k13;
+	.reg .b64 	%bphu_kk13, %bphu_b13, %bphu_m13, %bphu_n13, %bphu_v13, %bphu_f13;
+	cvt.u32.u64 	%bphu_k13, %rd_key;
+	cvt.u64.u32 	%bphu_kk13, %bphu_k13;
+	mov.u64 	%bphu_b13, 139716164190208;
+	mov.u64 	%bphu_m13, 4096;
+	mov.u64 	%bphu_n13, 256;
+	mov.u64 	%bphu_v13, %rd_val;
+	mov.u64 	%bphu_f13, 0;
+	{
+	.param .b64 	__bphu_c13_a0;
+	st.param.b64 	[__bphu_c13_a0], %bphu_b13;
+	.param .b64 	__bphu_c13_a1;
+	st.param.b64 	[__bphu_c13_a1], %bphu_kk13;
+	.param .b64 	__bphu_c13_a2;
+	st.param.b64 	[__bphu_c13_a2], %bphu_v13;
+	.param .b64 	__bphu_c13_a3;
+	st.param.b64 	[__bphu_c13_a3], %bphu_f13;
+	.param .b64 	__bphu_c13_a4;
+	st.param.b64 	[__bphu_c13_a4], %bphu_m13;
+	.param .b64 	__bphu_c13_a5;
+	st.param.b64 	[__bphu_c13_a5], %bphu_n13;
+	.param .b64 	__bphu_c13_r;
+	call (__bphu_c13_r), __bpftime_devhash_insert, (__bphu_c13_a0, __bphu_c13_a1, __bphu_c13_a2, __bphu_c13_a3, __bphu_c13_a4, __bphu_c13_a5);
+	ld.param.b64 	%rd_ret, [__bphu_c13_r];
+	}
+} // bpftime hash-map update
+=== hash_has_copy
+100
+=== slot_add_u64 red
+{ // bpftime: atomic on a sum map's value
+.reg .b64 %bpag_a1;
+add.u64 %bpag_a1, %rd_a, 0;
+cvta.to.global.u64 %bpag_a1, %bpag_a1;
+red.global.add.u64 [%bpag_a1], %rd_v;
+}
+=== slot_add_u64 atom
+{ // bpftime: atomic on a sum map's value
+.reg .b64 %bpag_a2;
+add.u64 %bpag_a2, %rd_a, 0;
+cvta.to.global.u64 %bpag_a2, %bpag_a2;
+atom.global.add.u64 %rd_d, [%bpag_a2], %rd_v;
+}
+=== record_output size 0
+// bpftime record stream output, map 8: size refused (-E2BIG)
+	{
+	.param .b64 	bprs15_a0;
+	st.param.b64 	[bprs15_a0], 139716164190208;
+	.param .b64 	bprs15_a1;
+	st.param.b64 	[bprs15_a1], 2;
+	.param .b64 	bprs15_r;
+	call (bprs15_r), __bpftime_recstream_count, (bprs15_a0, bprs15_a1);
+	ld.param.b64 	%rd_ret, [bprs15_r];
+	}
+-> counted
+=== record_output size above S
+// bpftime record stream output, map 8: size refused (-E2BIG)
+	{
+	.param .b64 	bprs15_a0;
+	st.param.b64 	[bprs15_a0], 139716164190208;
+	.param .b64 	bprs15_a1;
+	st.param.b64 	[bprs15_a1], 2;
+	.param .b64 	bprs15_r;
+	call (bprs15_r), __bpftime_recstream_count, (bprs15_a0, bprs15_a1);
+	ld.param.b64 	%rd_ret, [bprs15_r];
+	}
+-> counted
+=== record_output size not 8n
+// bpftime record stream output, map 8: size refused (-E2BIG)
+	{
+	.param .b64 	bprs15_a0;
+	st.param.b64 	[bprs15_a0], 139716164190208;
+	.param .b64 	bprs15_a1;
+	st.param.b64 	[bprs15_a1], 2;
+	.param .b64 	bprs15_r;
+	call (bprs15_r), __bpftime_recstream_count, (bprs15_a0, bprs15_a1);
+	ld.param.b64 	%rd_ret, [bprs15_r];
+	}
+-> counted
+=== record_output not aligned
+// bpftime record stream output, map 8: not an 8-aligned frame slot (-EFAULT)
+	{
+	.param .b64 	bprs15_a0;
+	st.param.b64 	[bprs15_a0], 139716164190208;
+	.param .b64 	bprs15_a1;
+	st.param.b64 	[bprs15_a1], 5;
+	.param .b64 	bprs15_r;
+	call (bprs15_r), __bpftime_recstream_count, (bprs15_a0, bprs15_a1);
+	ld.param.b64 	%rd_ret, [bprs15_r];
+	}
+-> counted
+=== record_output no buffers
+// bpftime record stream output, map 8: no buffers here (-ENOBUFS)
+	{
+	.param .b64 	bprs15_a0;
+	st.param.b64 	[bprs15_a0], 139716164190208;
+	.param .b64 	bprs15_a1;
+	st.param.b64 	[bprs15_a1], 4;
+	.param .b64 	bprs15_r;
+	call (bprs15_r), __bpftime_recstream_count, (bprs15_a0, bprs15_a1);
+	ld.param.b64 	%rd_ret, [bprs15_r];
+	}
+-> counted
+=== record_output emit drop
+// bpftime record stream output, map 8: emit, the refusal inline
+	{
+	.reg .pred 	%bprs15_p<2>;
+	.reg .b32 	%bprs15_s<1>;
+	.reg .b64 	%bprs15_q<5>;
+	mov.u64 	%bprs15_q0, 139716164190208;
+	cvta.to.global.u64 	%bprs15_q0, %bprs15_q0;
+	ld.relaxed.gpu.global.b64 	%bprs15_q1, [%bprs15_q0+128];
+	and.b64 	%bprs15_q2, %bprs15_q1, 2;
+	setp.ne.s64 	%bprs15_p0, %bprs15_q2, 0;
+	shr.u64 	%bprs15_q2, %bprs15_q1, 6;
+	setp.ge.or.u64 	%bprs15_p1, %bprs15_q2, 1024, %bprs15_p0;
+	@!%bprs15_p1 bra 	$Lbprs_call_15;
+	mov.u32 	%bprs15_s0, %smid;
+	and.b32 	%bprs15_s0, %bprs15_s0, 7;
+	mul.wide.u32 	%bprs15_q3, %bprs15_s0, 256;
+	selp.u64 	%bprs15_q4, 2560, 512, %bprs15_p0;
+	add.u64 	%bprs15_q3, %bprs15_q3, %bprs15_q4;
+	add.u64 	%bprs15_q3, %bprs15_q0, %bprs15_q3;
+	red.relaxed.gpu.global.add.u64 	[%bprs15_q3], 1;
+	selp.u64 	%rd_ret, -11, -28, %bprs15_p0;
+	bra.uni 	$Lbprs_done_15;
+$Lbprs_call_15:
+	{
+	.param .b64 	bprs15_a0;
+	st.param.b64 	[bprs15_a0], 139716164190208;
+	.param .b64 	bprs15_a1;
+	st.param.b64 	[bprs15_a1], 2233382994944;
+	.param .b64 	bprs15_a2;
+	st.param.b64 	[bprs15_a2], %rd_rec;
+	.param .b64 	bprs15_r;
+	call (bprs15_r), __bpftime_recstream_emit, (bprs15_a0, bprs15_a1, bprs15_a2);
+	ld.param.b64 	%rd_ret, [bprs15_r];
+	}
+$Lbprs_done_15:
+	}
+-> emitted
+=== record_output emit drop full S
+// bpftime record stream output, map 8: emit, the refusal inline
+	{
+	.reg .pred 	%bprs15_p<2>;
+	.reg .b32 	%bprs15_s<1>;
+	.reg .b64 	%bprs15_q<5>;
+	mov.u64 	%bprs15_q0, 139716164190208;
+	cvta.to.global.u64 	%bprs15_q0, %bprs15_q0;
+	ld.relaxed.gpu.global.b64 	%bprs15_q1, [%bprs15_q0+128];
+	and.b64 	%bprs15_q2, %bprs15_q1, 2;
+	setp.ne.s64 	%bprs15_p0, %bprs15_q2, 0;
+	shr.u64 	%bprs15_q2, %bprs15_q1, 6;
+	setp.ge.or.u64 	%bprs15_p1, %bprs15_q2, 1024, %bprs15_p0;
+	@!%bprs15_p1 bra 	$Lbprs_call_15;
+	mov.u32 	%bprs15_s0, %smid;
+	and.b32 	%bprs15_s0, %bprs15_s0, 7;
+	mul.wide.u32 	%bprs15_q3, %bprs15_s0, 256;
+	selp.u64 	%bprs15_q4, 2560, 512, %bprs15_p0;
+	add.u64 	%bprs15_q3, %bprs15_q3, %bprs15_q4;
+	add.u64 	%bprs15_q3, %bprs15_q0, %bprs15_q3;
+	red.relaxed.gpu.global.add.u64 	[%bprs15_q3], 1;
+	selp.u64 	%rd_ret, -11, -28, %bprs15_p0;
+	bra.uni 	$Lbprs_done_15;
+$Lbprs_call_15:
+	{
+	.param .b64 	bprs15_a0;
+	st.param.b64 	[bprs15_a0], 139716164190208;
+	.param .b64 	bprs15_a1;
+	st.param.b64 	[bprs15_a1], 8830452761600;
+	.param .b64 	bprs15_a2;
+	st.param.b64 	[bprs15_a2], %rd_rec;
+	.param .b64 	bprs15_r;
+	call (bprs15_r), __bpftime_recstream_emit, (bprs15_a0, bprs15_a1, bprs15_a2);
+	ld.param.b64 	%rd_ret, [bprs15_r];
+	}
+$Lbprs_done_15:
+	}
+-> emitted
+=== record_output emit wait
+// bpftime record stream output, map 8: emit, wait when full (overflow channel)
+	{
+	.reg .pred 	%bprs15_p<3>;
+	.reg .b32 	%bprs15_s<1>;
+	.reg .b64 	%bprs15_q<5>;
+	mov.u64 	%bprs15_q0, 139716164190208;
+	cvta.to.global.u64 	%bprs15_q0, %bprs15_q0;
+	ld.relaxed.gpu.global.b64 	%bprs15_q1, [%bprs15_q0+128];
+	and.b64 	%bprs15_q2, %bprs15_q1, 2;
+	setp.ne.s64 	%bprs15_p0, %bprs15_q2, 0;
+	@%bprs15_p0 bra 	$Lbprs_closed_15;
+	shr.u64 	%bprs15_q2, %bprs15_q1, 6;
+	setp.ge.u64 	%bprs15_p1, %bprs15_q2, 1024;
+	@%bprs15_p1 bra 	$Lbprs_hint_15;
+	{
+	.param .b64 	bprs15_a0;
+	st.param.b64 	[bprs15_a0], 139716164190208;
+	.param .b64 	bprs15_a1;
+	st.param.b64 	[bprs15_a1], 2233382994944;
+	.param .b64 	bprs15_a2;
+	st.param.b64 	[bprs15_a2], %rd_rec;
+	.param .b64 	bprs15_r;
+	call (bprs15_r), __bpftime_recstream_emit, (bprs15_a0, bprs15_a1, bprs15_a2);
+	ld.param.b64 	%rd_ret, [bprs15_r];
+	}
+	setp.ne.s64 	%bprs15_p2, %rd_ret, -28;
+	@%bprs15_p2 bra 	$Lbprs_done_15;
+	{
+	.param .b64 	bprs15e_a0;
+	st.param.b64 	[bprs15e_a0], 139716165238784;
+	.param .b64 	bprs15e_a1;
+	st.param.b64 	[bprs15e_a1], 2;
+	.param .b64 	bprs15e_a2;
+	st.param.b64 	[bprs15e_a2], %rd_rec;
+	.param .b64 	bprs15e_a3;
+	st.param.b64 	[bprs15e_a3], 1;
+	.param .b64 	bprs15e_r;
+	call (bprs15e_r), __gpu_maps_recwait_put, (bprs15e_a0, bprs15e_a1, bprs15e_a2, bprs15e_a3);
+	ld.param.b64 	%rd_ret, [bprs15e_r];
+	}
+	bra.uni 	$Lbprs_done_15;
+$Lbprs_hint_15:
+	{
+	.param .b64 	bprs15h_a0;
+	st.param.b64 	[bprs15h_a0], 139716165238784;
+	.param .b64 	bprs15h_a1;
+	st.param.b64 	[bprs15h_a1], 2;
+	.param .b64 	bprs15h_a2;
+	st.param.b64 	[bprs15h_a2], %rd_rec;
+	.param .b64 	bprs15h_a3;
+	st.param.b64 	[bprs15h_a3], 0;
+	.param .b64 	bprs15h_r;
+	call (bprs15h_r), __gpu_maps_recwait_put, (bprs15h_a0, bprs15h_a1, bprs15h_a2, bprs15h_a3);
+	ld.param.b64 	%rd_ret, [bprs15h_r];
+	}
+	bra.uni 	$Lbprs_done_15;
+$Lbprs_closed_15:
+	mov.u32 	%bprs15_s0, %smid;
+	and.b32 	%bprs15_s0, %bprs15_s0, 7;
+	mul.wide.u32 	%bprs15_q3, %bprs15_s0, 256;
+	add.u64 	%bprs15_q3, %bprs15_q3, 2560;
+	add.u64 	%bprs15_q3, %bprs15_q0, %bprs15_q3;
+	red.relaxed.gpu.global.add.u64 	[%bprs15_q3], 1;
+	mov.u64 	%rd_ret, -11;
+$Lbprs_done_15:
+	}
+-> emitted
+=== record_output size refused in wait mode
+// bpftime record stream output, map 8: size refused (-E2BIG)
+	{
+	.param .b64 	bprs15_a0;
+	st.param.b64 	[bprs15_a0], 139716164190208;
+	.param .b64 	bprs15_a1;
+	st.param.b64 	[bprs15_a1], 2;
+	.param .b64 	bprs15_r;
+	call (bprs15_r), __bpftime_recstream_count, (bprs15_a0, bprs15_a1);
+	ld.param.b64 	%rd_ret, [bprs15_r];
+	}
+-> counted
+=== c record_output
+// bpftime record stream output, map 8: emit, the refusal inline
+	{
+	.reg .pred 	%bprs15_p<2>;
+	.reg .b32 	%bprs15_s<1>;
+	.reg .b64 	%bprs15_q<5>;
+	mov.u64 	%bprs15_q0, 139716164190208;
+	cvta.to.global.u64 	%bprs15_q0, %bprs15_q0;
+	ld.relaxed.gpu.global.b64 	%bprs15_q1, [%bprs15_q0+128];
+	and.b64 	%bprs15_q2, %bprs15_q1, 2;
+	setp.ne.s64 	%bprs15_p0, %bprs15_q2, 0;
+	shr.u64 	%bprs15_q2, %bprs15_q1, 6;
+	setp.ge.or.u64 	%bprs15_p1, %bprs15_q2, 1024, %bprs15_p0;
+	@!%bprs15_p1 bra 	$Lbprs_call_15;
+	mov.u32 	%bprs15_s0, %smid;
+	and.b32 	%bprs15_s0, %bprs15_s0, 7;
+	mul.wide.u32 	%bprs15_q3, %bprs15_s0, 256;
+	selp.u64 	%bprs15_q4, 2560, 512, %bprs15_p0;
+	add.u64 	%bprs15_q3, %bprs15_q3, %bprs15_q4;
+	add.u64 	%bprs15_q3, %bprs15_q0, %bprs15_q3;
+	red.relaxed.gpu.global.add.u64 	[%bprs15_q3], 1;
+	selp.u64 	%rd_ret, -11, -28, %bprs15_p0;
+	bra.uni 	$Lbprs_done_15;
+$Lbprs_call_15:
+	{
+	.param .b64 	bprs15_a0;
+	st.param.b64 	[bprs15_a0], 139716164190208;
+	.param .b64 	bprs15_a1;
+	st.param.b64 	[bprs15_a1], 2233382994944;
+	.param .b64 	bprs15_a2;
+	st.param.b64 	[bprs15_a2], %rd_rec;
+	.param .b64 	bprs15_r;
+	call (bprs15_r), __bpftime_recstream_emit, (bprs15_a0, bprs15_a1, bprs15_a2);
+	ld.param.b64 	%rd_ret, [bprs15_r];
+	}
+$Lbprs_done_15:
+	}
+=== c record_output emitted
+1
+=== c record_output refused
+// bpftime record stream output, map 8: size refused (-E2BIG)
+	{
+	.param .b64 	bprs15_a0;
+	st.param.b64 	[bprs15_a0], 139716164190208;
+	.param .b64 	bprs15_a1;
+	st.param.b64 	[bprs15_a1], 2;
+	.param .b64 	bprs15_r;
+	call (bprs15_r), __bpftime_recstream_count, (bprs15_a0, bprs15_a1);
+	ld.param.b64 	%rd_ret, [bprs15_r];
+	}
+=== c record_output refused emitted
+0
+=== c record_output_wait
+// bpftime record stream output, map 8: emit, wait when full (overflow channel)
+	{
+	.reg .pred 	%bprs15_p<3>;
+	.reg .b32 	%bprs15_s<1>;
+	.reg .b64 	%bprs15_q<5>;
+	mov.u64 	%bprs15_q0, 139716164190208;
+	cvta.to.global.u64 	%bprs15_q0, %bprs15_q0;
+	ld.relaxed.gpu.global.b64 	%bprs15_q1, [%bprs15_q0+128];
+	and.b64 	%bprs15_q2, %bprs15_q1, 2;
+	setp.ne.s64 	%bprs15_p0, %bprs15_q2, 0;
+	@%bprs15_p0 bra 	$Lbprs_closed_15;
+	shr.u64 	%bprs15_q2, %bprs15_q1, 6;
+	setp.ge.u64 	%bprs15_p1, %bprs15_q2, 1024;
+	@%bprs15_p1 bra 	$Lbprs_hint_15;
+	{
+	.param .b64 	bprs15_a0;
+	st.param.b64 	[bprs15_a0], 139716164190208;
+	.param .b64 	bprs15_a1;
+	st.param.b64 	[bprs15_a1], 2233382994944;
+	.param .b64 	bprs15_a2;
+	st.param.b64 	[bprs15_a2], %rd_rec;
+	.param .b64 	bprs15_r;
+	call (bprs15_r), __bpftime_recstream_emit, (bprs15_a0, bprs15_a1, bprs15_a2);
+	ld.param.b64 	%rd_ret, [bprs15_r];
+	}
+	setp.ne.s64 	%bprs15_p2, %rd_ret, -28;
+	@%bprs15_p2 bra 	$Lbprs_done_15;
+	{
+	.param .b64 	bprs15e_a0;
+	st.param.b64 	[bprs15e_a0], 139716165238784;
+	.param .b64 	bprs15e_a1;
+	st.param.b64 	[bprs15e_a1], 2;
+	.param .b64 	bprs15e_a2;
+	st.param.b64 	[bprs15e_a2], %rd_rec;
+	.param .b64 	bprs15e_a3;
+	st.param.b64 	[bprs15e_a3], 1;
+	.param .b64 	bprs15e_r;
+	call (bprs15e_r), __gpu_maps_recwait_put, (bprs15e_a0, bprs15e_a1, bprs15e_a2, bprs15e_a3);
+	ld.param.b64 	%rd_ret, [bprs15e_r];
+	}
+	bra.uni 	$Lbprs_done_15;
+$Lbprs_hint_15:
+	{
+	.param .b64 	bprs15h_a0;
+	st.param.b64 	[bprs15h_a0], 139716165238784;
+	.param .b64 	bprs15h_a1;
+	st.param.b64 	[bprs15h_a1], 2;
+	.param .b64 	bprs15h_a2;
+	st.param.b64 	[bprs15h_a2], %rd_rec;
+	.param .b64 	bprs15h_a3;
+	st.param.b64 	[bprs15h_a3], 0;
+	.param .b64 	bprs15h_r;
+	call (bprs15h_r), __gpu_maps_recwait_put, (bprs15h_a0, bprs15h_a1, bprs15h_a2, bprs15h_a3);
+	ld.param.b64 	%rd_ret, [bprs15h_r];
+	}
+	bra.uni 	$Lbprs_done_15;
+$Lbprs_closed_15:
+	mov.u32 	%bprs15_s0, %smid;
+	and.b32 	%bprs15_s0, %bprs15_s0, 7;
+	mul.wide.u32 	%bprs15_q3, %bprs15_s0, 256;
+	add.u64 	%bprs15_q3, %bprs15_q3, 2560;
+	add.u64 	%bprs15_q3, %bprs15_q0, %bprs15_q3;
+	red.relaxed.gpu.global.add.u64 	[%bprs15_q3], 1;
+	mov.u64 	%rd_ret, -11;
+$Lbprs_done_15:
+	}
+=== c record_output_wait emitted
+1
+=== c record_output_wait ctl 0
+// bpftime record stream output, map 8: emit, the refusal inline
+	{
+	.reg .pred 	%bprs15_p<2>;
+	.reg .b32 	%bprs15_s<1>;
+	.reg .b64 	%bprs15_q<5>;
+	mov.u64 	%bprs15_q0, 139716164190208;
+	cvta.to.global.u64 	%bprs15_q0, %bprs15_q0;
+	ld.relaxed.gpu.global.b64 	%bprs15_q1, [%bprs15_q0+128];
+	and.b64 	%bprs15_q2, %bprs15_q1, 2;
+	setp.ne.s64 	%bprs15_p0, %bprs15_q2, 0;
+	shr.u64 	%bprs15_q2, %bprs15_q1, 6;
+	setp.ge.or.u64 	%bprs15_p1, %bprs15_q2, 1024, %bprs15_p0;
+	@!%bprs15_p1 bra 	$Lbprs_call_15;
+	mov.u32 	%bprs15_s0, %smid;
+	and.b32 	%bprs15_s0, %bprs15_s0, 7;
+	mul.wide.u32 	%bprs15_q3, %bprs15_s0, 256;
+	selp.u64 	%bprs15_q4, 2560, 512, %bprs15_p0;
+	add.u64 	%bprs15_q3, %bprs15_q3, %bprs15_q4;
+	add.u64 	%bprs15_q3, %bprs15_q0, %bprs15_q3;
+	red.relaxed.gpu.global.add.u64 	[%bprs15_q3], 1;
+	selp.u64 	%rd_ret, -11, -28, %bprs15_p0;
+	bra.uni 	$Lbprs_done_15;
+$Lbprs_call_15:
+	{
+	.param .b64 	bprs15_a0;
+	st.param.b64 	[bprs15_a0], 139716164190208;
+	.param .b64 	bprs15_a1;
+	st.param.b64 	[bprs15_a1], 2233382994944;
+	.param .b64 	bprs15_a2;
+	st.param.b64 	[bprs15_a2], %rd_rec;
+	.param .b64 	bprs15_r;
+	call (bprs15_r), __bpftime_recstream_emit, (bprs15_a0, bprs15_a1, bprs15_a2);
+	ld.param.b64 	%rd_ret, [bprs15_r];
+	}
+$Lbprs_done_15:
+	}
+=== c record_geom
+2233382994944 0 0
+=== c sum_lookup
+{ // bpftime sum-map lookup, map 0
+	.reg .pred 	%bpsm_p7;
+	.reg .b32 	%bpsm_k7, %bpsm_s7, %bpsm_l7;
+	.reg .b64 	%bpsm_a7, %bpsm_w7;
+	mov.u32 	%bpsm_k7, %r_key;
+	setp.lt.u32 	%bpsm_p7, %bpsm_k7, 16;
+	mov.u32 	%bpsm_s7, %smid;
+	and.b32 	%bpsm_s7, %bpsm_s7, 7;
+	shl.b32 	%bpsm_s7, %bpsm_s7, 5;
+	mov.u32 	%bpsm_l7, %laneid;
+	or.b32 	%bpsm_s7, %bpsm_s7, %bpsm_l7;
+	mad.lo.u32 	%bpsm_k7, %bpsm_k7, 256, %bpsm_s7;
+	mul.wide.u32 	%bpsm_a7, %bpsm_k7, 8;
+	add.u64 	%bpsm_a7, %bpsm_a7, 139716164190208;
+	selp.b64 	%rd_ret, %bpsm_a7, 0, %bpsm_p7;
+} // bpftime sum-map lookup
+=== c array_lookup
+{ // bpftime device-array lookup, map 0
+	.reg .pred 	%bpda9_p<2>;
+	.reg .b32 	%bpda9_r<6>;
+	.reg .b64 	%bpda9_a<3>;
+	mov.u32 	%bpda9_r0, %r_key;
+	setp.lt.u32 	%bpda9_p0, %bpda9_r0, 4;
+	mov.u32 	%bpda9_r1, %tid.z;
+	mov.u32 	%bpda9_r2, %ntid.y;
+	mov.u32 	%bpda9_r3, %tid.y;
+	mad.lo.u32 	%bpda9_r1, %bpda9_r1, %bpda9_r2, %bpda9_r3;
+	mov.u32 	%bpda9_r3, %ntid.x;
+	mov.u32 	%bpda9_r4, %tid.x;
+	mad.lo.u32 	%bpda9_r1, %bpda9_r1, %bpda9_r3, %bpda9_r4;
+	mul.lo.u32 	%bpda9_r2, %bpda9_r3, %bpda9_r2;
+	mov.u32 	%bpda9_r3, %ntid.z;
+	mul.lo.u32 	%bpda9_r2, %bpda9_r2, %bpda9_r3;
+	mov.u32 	%bpda9_r3, %ctaid.z;
+	mov.u32 	%bpda9_r4, %nctaid.y;
+	mov.u32 	%bpda9_r5, %ctaid.y;
+	mad.lo.u32 	%bpda9_r3, %bpda9_r3, %bpda9_r4, %bpda9_r5;
+	mov.u32 	%bpda9_r4, %nctaid.x;
+	mul.wide.u32 	%bpda9_a0, %bpda9_r3, %bpda9_r4;
+	mov.u32 	%bpda9_r5, %ctaid.x;
+	cvt.u64.u32 	%bpda9_a1, %bpda9_r5;
+	add.u64 	%bpda9_a0, %bpda9_a0, %bpda9_a1;
+	cvt.u64.u32 	%bpda9_a1, %bpda9_r2;
+	cvt.u64.u32 	%bpda9_a2, %bpda9_r1;
+	mad.lo.u64 	%bpda9_a0, %bpda9_a0, %bpda9_a1, %bpda9_a2;
+	setp.lt.and.u64 	%bpda9_p1, %bpda9_a0, 1048576, %bpda9_p0;
+	cvt.u64.u32 	%bpda9_a1, %bpda9_r0;
+	mul.lo.u64 	%bpda9_a1, %bpda9_a1, 1048576;
+	add.u64 	%bpda9_a1, %bpda9_a1, %bpda9_a0;
+	mul.lo.u64 	%bpda9_a1, %bpda9_a1, 8;
+	add.u64 	%bpda9_a1, %bpda9_a1, 139716164190208;
+	selp.b64 	%rd_ret, %bpda9_a1, 0, %bpda9_p1;
+} // bpftime device-array lookup
+=== c slot_add red
+{ // bpftime: atomic on a sum map's value
+.reg .b64 %bpag_a1;
+add.u64 %bpag_a1, %rd_a, 0;
+cvta.to.global.u64 %bpag_a1, %bpag_a1;
+red.global.add.u64 [%bpag_a1], %rd_v;
+}
+=== c slot_add atom
+{ // bpftime: atomic on a sum map's value
+.reg .b64 %bpag_a2;
+add.u64 %bpag_a2, %rd_a, 0;
+cvta.to.global.u64 %bpag_a2, %bpag_a2;
+atom.global.add.u64 %rd_d, [%bpag_a2], %rd_v;
+}
+=== c hash_lookup
+{ // bpftime hash-map lookup, map 0
+	.reg .pred 	%bph_p11, %bph_q11;
+	.reg .b32 	%bph_k11, %bph_hk11, %bph_row11, %bph_s11, %bph_l11;
+	.reg .b64 	%bph_kk11, %bph_x11, %bph_a11, %bph_h11, %bph_v11, %bph_b11, %bph_m11, %bph_n11;
+	mov.u32 	%bph_k11, %r_key;
+	cvt.u64.u32 	%bph_kk11, %bph_k11;
+	xor.b64 	%bph_x11, %bph_kk11, 2685821657736338717;
+	mul.lo.u64 	%bph_x11, %bph_x11, -7046029254386353131;
+	shr.u64 	%bph_x11, %bph_x11, 51;
+	shl.b64 	%bph_x11, %bph_x11, 3;
+	add.u64 	%bph_a11, %bph_x11, 139716164204800;
+	cvta.to.global.u64 	%bph_a11, %bph_a11;
+	ld.relaxed.gpu.global.b64 	%bph_h11, [%bph_a11];
+	and.b64 	%bph_x11, %bph_h11, 7;
+	shr.u64 	%bph_v11, %bph_h11, 32;
+	cvt.u32.u64 	%bph_hk11, %bph_v11;
+	setp.eq.u64 	%bph_p11, %bph_x11, 2;
+	setp.eq.and.u32 	%bph_p11, %bph_hk11, %bph_k11, %bph_p11;
+	@%bph_p11 bra 	$Lbph_hit_11;
+	mov.u64 	%bph_v11, 0;
+	setp.eq.u64 	%bph_q11, %bph_x11, 0;
+	@%bph_q11 bra 	$Lbph_join_11;
+	mov.u64 	%bph_b11, 139716164190208;
+	mov.u64 	%bph_m11, 4096;
+	mov.u64 	%bph_n11, 256;
+	{
+	.param .b64 	__bph_c11_a0;
+	st.param.b64 	[__bph_c11_a0], %bph_b11;
+	.param .b64 	__bph_c11_a1;
+	st.param.b64 	[__bph_c11_a1], %bph_kk11;
+	.param .b64 	__bph_c11_a2;
+	st.param.b64 	[__bph_c11_a2], %bph_m11;
+	.param .b64 	__bph_c11_a3;
+	st.param.b64 	[__bph_c11_a3], %bph_n11;
+	.param .b64 	__bph_c11_r;
+	call (__bph_c11_r), __bpftime_devhash_lookup, (__bph_c11_a0, __bph_c11_a1, __bph_c11_a2, __bph_c11_a3);
+	ld.param.b64 	%bph_v11, [__bph_c11_r];
+	}
+	bra.uni 	$Lbph_join_11;
+$Lbph_hit_11:
+	shr.u64 	%bph_x11, %bph_h11, 3;
+	cvt.u32.u64 	%bph_row11, %bph_x11;
+	and.b32 	%bph_row11, %bph_row11, 536870911;
+	mov.u32 	%bph_s11, %smid;
+	and.b32 	%bph_s11, %bph_s11, 7;
+	shl.b32 	%bph_s11, %bph_s11, 5;
+	mov.u32 	%bph_l11, %laneid;
+	or.b32 	%bph_s11, %bph_s11, %bph_l11;
+	setp.lt.u32 	%bph_q11, %bph_row11, 512;
+	sub.u32 	%bph_l11, %bph_row11, 512;
+	mul.wide.u32 	%bph_a11, %bph_l11, 8;
+	add.u64 	%bph_a11, %bph_a11, 139716165318912;
+	mad.lo.u32 	%bph_s11, %bph_row11, 256, %bph_s11;
+	mul.wide.u32 	%bph_x11, %bph_s11, 8;
+	add.u64 	%bph_v11, %bph_x11, 139716164270336;
+	selp.b64 	%bph_v11, %bph_v11, %bph_a11, %bph_q11;
+$Lbph_join_11:
+	mov.u64 	%rd_ret, %bph_v11;
+} // bpftime hash-map lookup
+=== c hash_update
+{ // bpftime hash-map update, map 0
+	.reg .b32 	%bphu_k13;
+	.reg .b64 	%bphu_kk13, %bphu_b13, %bphu_m13, %bphu_n13, %bphu_v13, %bphu_f13;
+	mov.u32 	%bphu_k13, %r_key;
+	cvt.u64.u32 	%bphu_kk13, %bphu_k13;
+	mov.u64 	%bphu_b13, 139716164190208;
+	mov.u64 	%bphu_m13, 4096;
+	mov.u64 	%bphu_n13, 256;
+	mov.u64 	%bphu_v13, %rd_val;
+	mov.u64 	%bphu_f13, 0;
+	{
+	.param .b64 	__bphu_c13_a0;
+	st.param.b64 	[__bphu_c13_a0], %bphu_b13;
+	.param .b64 	__bphu_c13_a1;
+	st.param.b64 	[__bphu_c13_a1], %bphu_kk13;
+	.param .b64 	__bphu_c13_a2;
+	st.param.b64 	[__bphu_c13_a2], %bphu_v13;
+	.param .b64 	__bphu_c13_a3;
+	st.param.b64 	[__bphu_c13_a3], %bphu_f13;
+	.param .b64 	__bphu_c13_a4;
+	st.param.b64 	[__bphu_c13_a4], %bphu_m13;
+	.param .b64 	__bphu_c13_a5;
+	st.param.b64 	[__bphu_c13_a5], %bphu_n13;
+	.param .b64 	__bphu_c13_r;
+	call (__bphu_c13_r), __bpftime_devhash_insert, (__bphu_c13_a0, __bphu_c13_a1, __bphu_c13_a2, __bphu_c13_a3, __bphu_c13_a4, __bphu_c13_a5);
+	ld.param.b64 	%rd_ret, [__bphu_c13_r];
+	}
+} // bpftime hash-map update
