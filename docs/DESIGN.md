@@ -75,9 +75,9 @@ frameworks (*hosts*) can use.
 
 - **PTX hosts** (bpftime, Neutrino) use the emitters above.
 - **nvcc hosts** (NVBit) include `device/gpu_maps.cuh`, which has the same operations as CUDA C
-  functions (`sum_slot`, `array_slot`, `slot_add`, `record_output_words`,
-  `record_output_wait_words`). `test/device_forms/check.py` checks that both routes give every
-  thread the same slot.
+  functions (`sum_slot`, `array_slot`, `slot_add`, `hash_slot`, `hash_insert`, `hash_add`,
+  `record_output_words`, `record_output_wait_words`). `test/device_forms/check.py` and
+  `test/device_hash` check that both routes give every thread the same slot.
 
 ### What the host provides
 
@@ -322,8 +322,8 @@ board, so each host adds it at its own hook.
   partial rounds, and a writer that never publishes (the crossing writer's wait ends at the
   bound, and every record is still delivered or counted). A broken build whose crossing writer
   never rings must be caught.
-- **The nvcc forms** (`test/device_forms/check.py`) give every thread the same slot as the
-  emitters' PTX; `test/no_leak` checks that `device/gpu_maps.cuh` adds no name to a host's
+- **The nvcc forms** (`test/device_forms/check.py`, and for the hash map `test/device_hash`,
+  on a real map) give every thread the same slot as the emitters' PTX; `test/no_leak` checks that `device/gpu_maps.cuh` adds no name to a host's
   global namespace (the device sources keep their symbols, the C-linkage ones included, inside
   their own namespaces).
 - **The emitters' text** (`test/emit_golden/run.sh`) is compared with a golden copy over every
@@ -339,7 +339,7 @@ board, so each host adds it at its own hook.
 
 - NVIDIA GPUs only, sm_70 or later; measured on one integrated GPU (Jetson Orin).
 - The per-thread array's thread count is fixed when it is opened.
-- The device hash map is single-process, has no GPU-side deletes, and has no nvcc form yet.
+- The device hash map is single-process and has no GPU-side deletes.
 - A full record stream in the default mode drops records; how many depends on its capacity and
   the delivery's pace.
 - Pre-waits need one call in each host's driver hooks.

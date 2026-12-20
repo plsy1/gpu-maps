@@ -70,7 +70,10 @@ call `gpu_maps_dev::sum_slot`, `array_slot`, `slot_add`, `record_output_words` o
 `record_output_wait_words` from the probe. Pass records as 64-bit words by value
 (`record_output_words`): the pointer forms (`record_output`, `record_output_wait`) keep the record
 in local memory on every call. The stream's geometry argument comes from
-`gpu_maps_c_record_geom(packed, record_bytes)`. The device hash map has no nvcc form yet.
+`gpu_maps_c_record_geom(packed, record_bytes)`. For the device hash map, make a
+`gpu_maps_dev::hash_geom` once from `gpu_maps_c_hash_open`'s base and shards
+(`make_hash_geom(base, max_entries, shards)`), then `hash_slot` (the value's address, 0 when
+absent), `hash_insert` (BPF_NOEXIST) or `hash_add` (add, inserting the key when absent).
 
 ### What a host must do
 
@@ -112,6 +115,10 @@ environment-variable names carry a `bpftime` prefix.
 - `test/device_forms/check.py`: the nvcc forms give every thread the same slot as the emitters'
   PTX.
 - `test/emit_golden/run.sh`: every emitter's text over its branches, against a golden copy.
+- `test/device_hash/run.sh <build dir>`: the hash map's nvcc forms, also under a 24-register cap:
+  every thread's `hash_slot` equals the emitter's PTX in the same thread (present keys in sharded
+  and single rows, absent keys with an empty or a taken home slot); `hash_add` counts reach the
+  host's mirror exactly; a full map takes exactly max_entries keys and counts the rest.
 - `test/no_leak/run.sh`: a host that has its own globals named like the layer's internals (`u64`,
   `smid`, `MAGIC`, ...) still compiles with `device/gpu_maps.cuh`.
 

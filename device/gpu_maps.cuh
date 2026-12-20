@@ -7,6 +7,8 @@
 // The host side (capi/gpu_maps_c.h) gives the arguments:
 //   sum array (1531)        gpu_maps_c_array_open(.., per_thread 0, &base, &shards)
 //   per-thread array (1532) gpu_maps_c_array_open(.., per_thread 1, &base, ..)
+//   device hash map (1533)  gpu_maps_c_hash_open(max_entries, &base, &shards), then
+//                           geom = make_hash_geom(base, max_entries, shards)
 //   record stream (1534)    gpu_maps_c_stream_open(.., &base, &packed), then
 //                           geom = gpu_maps_c_record_geom(packed, record_bytes)
 #ifndef GPU_MAPS_DEVICE_CUH
@@ -15,6 +17,7 @@
 #include <stdint.h>
 #include "recstream/recstream.cu"
 #include "recwait/recwait.cu"
+#include "devhash/devhash.cu"
 
 namespace gpu_maps_dev
 {
@@ -58,6 +61,85 @@ __device__ __forceinline__ void slot_add(uint64_t slot, uint64_t v)
 	asm("cvta.to.global.u64 %0, %1;" : "=l"(g) : "l"(slot));
 	asm volatile("red.global.add.u64 [%0], %1;" ::"l"(g), "l"(v) : "memory");
 }
+
+// ------------------------------------------- the device hash map (1533)
+
+// What a lookup needs, from the map's base, max_entries and shards (the
+// layout's offsets of the directory, the sharded rows and the single words;
+// r; log2 of the slots): make it once, on the host or the device, and keep
+// it.
+struct hash_geom {
+	uint64_t base, max_entries, shards;
+	uint64_t dir, rows, single; // offsets from base
+	uint64_t r; // rows below r are sharded, rows from r on single words
+	uint32_t log_slots;
+};
+__host__ __device__ inline hash_geom make_hash_geom(uint64_t base, uint64_t max_entries,
+						    uint64_t shards)
+{
+	const bpftime_devhash::layout l = bpftime_devhash::layout_for(max_entries, shards);
+	return hash_geom{ base, max_entries, shards, l.dir, l.rows, l.single, l.r, l.log_slots };
+}
+
+// The calling thread's address of key's value (8 bytes), as the emitter's
+// hash_lookup: the key's home slot and one relaxed load of its header; live
+// with key: the thread's (SM group, lane) shard of the row below r, the row's
+// single word from r on; empty: 0; anything else (another key, a claim in
+// flight, refused, opaque): the device functions' walk. 0: the key absent,
+// its claim in flight, refused, or no device copy.
+__device__ __forceinline__ uint64_t hash_slot(const hash_geom &h, uint32_t key)
+{
+	namespace dh = bpftime_devhash;
+	if (h.base == 0)
+		return 0;
+	const uint64_t home = ((uint64_t(key) ^ dh::SEED) * dh::HASH_MUL) >> (64 - h.log_slots);
+	const uint64_t hd =
+		gpu_maps_ptx::ld_relaxed(gpu_maps_ptx::to_global(h.base + h.dir + home * 8));
+	if ((hd & dh::STATE_MASK) == dh::ST_LIVE && (uint32_t)(hd >> dh::KEY_SHIFT) == key) {
+		const uint32_t row = (uint32_t)(hd >> dh::ROW_SHIFT) & (uint32_t)dh::ROW_MASK;
+		if (h.r < h.max_entries && row >= (uint32_t)h.r)
+			return h.base + h.single + (uint64_t)(row - (uint32_t)h.r) * 8;
+		const uint32_t shard =
+			((gpu_maps_ptx::smid() & (uint32_t)(h.shards / 32 - 1)) << 5) |
+			gpu_maps_ptx::laneid();
+		return h.base + h.rows + (uint64_t)(row * (uint32_t)h.shards + shard) * 8;
+	}
+	if ((hd & dh::STATE_MASK) == dh::ST_EMPTY)
+		return 0;
+	return devhash_impl::__bpftime_devhash_lookup(h.base, key, h.max_entries, h.shards);
+}
+
+// Inserts key with value added into the caller's shard (BPF_NOEXIST): 0
+// inserted; -17 the key exists (or another thread's insert of it did not
+// finish within the bound); -7 the map is full (the key is refused from then
+// on); -1 no device copy. A call of the device functions: rare (once per key).
+__device__ __forceinline__ int64_t hash_insert(const hash_geom &h, uint32_t key, uint64_t value)
+{
+	uint64_t v = value;
+	return (int64_t)devhash_impl::__bpftime_devhash_insert(h.base, key, (uint64_t)&v,
+							       1 /* BPF_NOEXIST */,
+							       h.max_entries, h.shards);
+}
+
+// Adds v to key's value, inserting the key (with v) when it is absent: the
+// counting pattern. 0 done; -7 the map is full; -17 another thread's insert
+// of key did not finish within the bound (v not added); -1 no device copy.
+__device__ __forceinline__ int64_t hash_add(const hash_geom &h, uint32_t key, uint64_t v)
+{
+	uint64_t slot = hash_slot(h, key);
+	if (slot == 0) {
+		const int64_t r = hash_insert(h, key, v);
+		if (r != -17)
+			return r;
+		slot = hash_slot(h, key);
+		if (slot == 0)
+			return -17;
+	}
+	slot_add(slot, v);
+	return 0;
+}
+
+// ------------------------------------------- the record stream (1534)
 
 // One count on a refusal row of the stream at g, on the SM group's word: the
 // address of recstream.cu's count_row, in the form whose machine code the
