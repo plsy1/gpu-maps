@@ -1,5 +1,7 @@
 # gpu-maps
 
+English | [中文](README.zh-CN.md)
+
 Map storage for GPU instrumentation. Probes inserted into CUDA kernels keep their data here: in
 memory that does not grow with the number of threads a launch has, combined on the GPU before it
 reaches the CPU.

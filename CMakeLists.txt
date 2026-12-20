@@ -161,7 +161,7 @@ if(GPU_MAPS_INSTALL)
        ${CMAKE_INSTALL_PREFIX})
   configure_file(cmake/gpu-maps.pc.in ${CMAKE_CURRENT_BINARY_DIR}/gpu-maps.pc @ONLY)
   install(FILES ${CMAKE_CURRENT_BINARY_DIR}/gpu-maps.pc DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
-  install(FILES LICENSE README.md CHANGELOG.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
+  install(FILES LICENSE README.md README.zh-CN.md CHANGELOG.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 endif()
 
 # ctest: the emitter's text (no GPU); with CUDA, the leak check (nvcc) and the
