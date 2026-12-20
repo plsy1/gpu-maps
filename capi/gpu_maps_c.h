@@ -15,6 +15,10 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
+/* the libraries are built with hidden visibility: these are their exports */
+#if defined(__GNUC__)
+#pragma GCC visibility push(default)
+#endif
 
 /* ---- libgpu_maps_emit_c.so */
 /* The PTX of one record output on a stream with this device block and
@@ -159,6 +163,9 @@ uint64_t gpu_maps_c_hash_status(struct gpu_maps_c_hash *h, uint32_t w);
 #define GPU_MAPS_C_WAIT_STATUS 0x100u
 uint64_t gpu_maps_c_stream_status(struct gpu_maps_c_stream *s, uint32_t w);
 
+#if defined(__GNUC__)
+#pragma GCC visibility pop
+#endif
 #ifdef __cplusplus
 }
 #endif

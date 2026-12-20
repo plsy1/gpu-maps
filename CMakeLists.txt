@@ -67,20 +67,34 @@ endif()
 # The C interface: the emitter alone (no CUDA) and the maps in a host's
 # process (CUDA driver API).
 add_library(gpu_maps_emit_c SHARED capi/gpu_maps_emit_c.cpp)
+# The C libraries export only the functions of gpu_maps_c.h: compiled with
+# hidden visibility (the header's declarations are default) and linked with
+# capi/gpu_maps_c.map, which keeps every other symbol local (the C++ standard
+# library's instantiations among them, also from the static libraries).
 set_target_properties(gpu_maps_emit_c PROPERTIES CXX_STANDARD 20
-  VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR})
+  VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR}
+  CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
 target_include_directories(gpu_maps_emit_c PUBLIC
   $<BUILD_INTERFACE:${_src}/capi> $<INSTALL_INTERFACE:${GPU_MAPS_INCLUDE_DIR}/capi>)
 target_link_libraries(gpu_maps_emit_c PRIVATE gpu_maps_emit)
+if(NOT APPLE)
+  target_link_options(gpu_maps_emit_c PRIVATE "LINKER:--version-script=${_src}/capi/gpu_maps_c.map")
+  set_property(TARGET gpu_maps_emit_c APPEND PROPERTY LINK_DEPENDS ${_src}/capi/gpu_maps_c.map)
+endif()
 
 if(GPU_MAPS_WITH_CUDA)
   add_library(gpu_maps_stream_c SHARED capi/gpu_maps_stream_c.cpp)
   set_target_properties(gpu_maps_stream_c PROPERTIES CXX_STANDARD 20
-    VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR})
+    VERSION ${PROJECT_VERSION} SOVERSION ${PROJECT_VERSION_MAJOR}
+    CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
   target_include_directories(gpu_maps_stream_c PUBLIC
     $<BUILD_INTERFACE:${_src}/capi> $<BUILD_INTERFACE:${_src}/host>
     $<INSTALL_INTERFACE:${GPU_MAPS_INCLUDE_DIR}/capi> $<INSTALL_INTERFACE:${GPU_MAPS_INCLUDE_DIR}/host>)
   target_link_libraries(gpu_maps_stream_c PRIVATE gpu_maps_deliver CUDA::cuda_driver)
+  if(NOT APPLE)
+    target_link_options(gpu_maps_stream_c PRIVATE "LINKER:--version-script=${_src}/capi/gpu_maps_c.map")
+    set_property(TARGET gpu_maps_stream_c APPEND PROPERTY LINK_DEPENDS ${_src}/capi/gpu_maps_c.map)
+  endif()
 endif()
 
 # Probes compiled by nvcc: device/gpu_maps.cuh and the layout it includes.
@@ -142,8 +156,12 @@ if(GPU_MAPS_INSTALL)
   if(GPU_MAPS_WITH_CUDA)
     set(GPU_MAPS_PC_LIBS "-lgpu_maps_stream_c -lgpu_maps_emit_c")
   endif()
+  # the prefix relative to the .pc file, so an install can be moved
+  file(RELATIVE_PATH GPU_MAPS_PC_PREFIX_REL ${CMAKE_INSTALL_FULL_LIBDIR}/pkgconfig
+       ${CMAKE_INSTALL_PREFIX})
   configure_file(cmake/gpu-maps.pc.in ${CMAKE_CURRENT_BINARY_DIR}/gpu-maps.pc @ONLY)
   install(FILES ${CMAKE_CURRENT_BINARY_DIR}/gpu-maps.pc DESTINATION ${CMAKE_INSTALL_LIBDIR}/pkgconfig)
+  install(FILES LICENSE README.md CHANGELOG.md DESTINATION ${CMAKE_INSTALL_DOCDIR})
 endif()
 
 # ctest: the emitter's text (no GPU); with CUDA, the leak check (nvcc) and the

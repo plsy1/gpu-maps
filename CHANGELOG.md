@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.1 (2026-12-21)
+
+Packaging only; the libraries' code and interfaces are those of 0.1.0.
+
+- The install can be moved: `gpu-maps.pc` finds the prefix relative to itself (the CMake
+  package already did).
+- The install carries LICENSE, README.md and CHANGELOG.md (`share/doc/gpu_maps`).
+- The two C libraries export only the C interface (hidden visibility and a linker version
+  script): no C++ standard library symbol of theirs can meet a host's.
+- Each release has a prebuilt package for x86_64 Linux
+  (`gpu-maps-<version>-linux-x86_64.tar.gz`: all five libraries, the headers, the CMake package
+  and the pkg-config file), built by the CI in NVIDIA's CUDA 12.4 container on Ubuntu 22.04 with
+  GCC 13. The C libraries carry the C++ runtime, so they need glibc 2.35 and an NVIDIA driver
+  for CUDA 12 or newer; the static C++ libraries need GCC 13's libstdc++ or newer. Built and
+  linked in the CI, not run on an x86_64 GPU.
+
 ## 0.1.0 (2026-12-21)
 
 The first versioned release.

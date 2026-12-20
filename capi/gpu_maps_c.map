@@ -1,0 +1,7 @@
+/* The two C libraries export only the C interface (gpu_maps_c.h); every
+ * other symbol, the C++ standard library's instantiations among them, stays
+ * local. */
+{
+  global: gpu_maps_c_*;
+  local: *;
+};

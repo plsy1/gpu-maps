@@ -1,20 +1,37 @@
-# What runs without a GPU: the build without CUDA (the layouts, the emitters and
-# libgpu_maps_emit_c.so), the emitter's text test, the install, and a project
-# that finds the install. The GPU tests run on a machine with one (ctest -L gpu).
+# cpu:    the build without CUDA, the tests that need neither a GPU nor nvcc, the
+#         install and a C project that uses it.
+# x86_64: the full build (all five libraries) for x86_64 Linux in NVIDIA's CUDA
+#         12.4 container on Ubuntu 22.04 with GCC 13; the shared libraries carry
+#         the C++ runtime (static, symbols hidden), so they need only glibc
+#         2.35 and an NVIDIA driver for CUDA 12 or newer. Tests without a GPU
+#         (the nvcc one included), the install, a C and a CUDA project built
+#         against it from another directory, and the package as an artifact.
+#         No GPU here: the package is built and linked, not run.
+# release: on a v* tag (or by hand for an existing tag), the package attached
+#         to the tag's GitHub release (made if missing).
 name: ci
 on:
   push:
   pull_request:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "an existing tag whose release gets the package"
+        required: true
+permissions:
+  contents: write
 jobs:
   cpu:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
       - name: Configure (no CUDA)
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DGPU_MAPS_WITH_CUDA=OFF -DCMAKE_INSTALL_PREFIX=$PWD/prefix
       - name: Build
         run: cmake --build build -j
-      - name: Tests without a GPU
+      - name: Tests without a GPU or nvcc
         run: ctest --test-dir build -LE "gpu|nvcc" --output-on-failure
       - name: Install
         run: cmake --install build
@@ -24,3 +41,72 @@ jobs:
           cmake --build consumer
           LD_LIBRARY_PATH=$PWD/prefix/lib ./consumer/consumer
           PKG_CONFIG_PATH=$PWD/prefix/lib/pkgconfig pkg-config --modversion gpu-maps
+
+  x86_64:
+    runs-on: ubuntu-24.04
+    container: nvidia/cuda:12.4.1-devel-ubuntu22.04
+    env:
+      CC: gcc-13
+      CXX: g++-13
+      CUDAHOSTCXX: g++-13
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Tools (GCC 13, CMake, pkg-config, git)
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends software-properties-common gpg-agent git cmake pkg-config file
+          add-apt-repository -y ppa:ubuntu-toolchain-r/test
+          apt-get update
+          apt-get install -y --no-install-recommends gcc-13 g++-13
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+      - name: Build all five libraries, test without a GPU, install
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=$PWD/stage \
+            -DCMAKE_SHARED_LINKER_FLAGS="-static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL"
+          cmake --build build -j
+          ctest --test-dir build -LE gpu --output-on-failure
+          cmake --install build
+      - name: The install used from another directory (C and CUDA projects)
+        run: |
+          mkdir moved && cp -a stage moved/gpu-maps
+          cmake -S test/consumer -B consumer -DCMAKE_PREFIX_PATH=$PWD/moved/gpu-maps -DCONSUMER_CUDA=ON
+          cmake --build consumer
+          LD_LIBRARY_PATH=$PWD/moved/gpu-maps/lib ./consumer/consumer
+          PKG_CONFIG_PATH=$PWD/moved/gpu-maps/lib/pkgconfig pkg-config --cflags --libs gpu-maps | grep -q "$PWD/moved/gpu-maps"
+          for l in moved/gpu-maps/lib/libgpu_maps_*_c.so.*.*.*; do
+            readelf -d "$l" | grep NEEDED
+            ! readelf -d "$l" | grep -q "libstdc++"
+          done
+      - name: Pack
+        run: |
+          V=$(sed -n 's/^#define GPU_MAPS_VERSION_STRING "\(.*\)"/\1/p' capi/gpu_maps_version.h)
+          NAME=gpu-maps-$V-linux-x86_64
+          mv stage "$NAME"
+          tar -czf "$NAME.tar.gz" "$NAME"
+          sha256sum "$NAME.tar.gz" > "$NAME.tar.gz.sha256"
+          echo "NAME=$NAME" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-linux-x86_64
+          path: |
+            ${{ env.NAME }}.tar.gz
+            ${{ env.NAME }}.tar.gz.sha256
+
+  release:
+    needs: [cpu, x86_64]
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.tag != ''
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: package-linux-x86_64
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 ||
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "gpu-maps ${TAG#v}" --notes "See CHANGELOG.md."
+          gh release upload "$TAG" gpu-maps-*.tar.gz gpu-maps-*.tar.gz.sha256 --repo "$GITHUB_REPOSITORY" --clobber

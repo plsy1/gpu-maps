@@ -5,6 +5,6 @@
  * incompatibly; a new patch number does not. */
 #define GPU_MAPS_VERSION_MAJOR 0
 #define GPU_MAPS_VERSION_MINOR 1
-#define GPU_MAPS_VERSION_PATCH 0
-#define GPU_MAPS_VERSION_STRING "0.1.0"
+#define GPU_MAPS_VERSION_PATCH 1
+#define GPU_MAPS_VERSION_STRING "0.1.1"
 #endif

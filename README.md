@@ -44,7 +44,12 @@ target_link_libraries(my_tool PRIVATE gpu_maps::stream_c gpu_maps::emit_c)  # th
 target_link_libraries(my_probes PRIVATE gpu_maps::device)  # nvcc probes: gpu_maps.cuh
 ```
 
-or `pkg-config --cflags --libs gpu-maps`. A host that builds gpu-maps inside its own tree
+or `pkg-config --cflags --libs gpu-maps` (the install can be moved; both find it relative to
+themselves). Each [release](https://github.com/plsy1/gpu-maps/releases) also has a prebuilt
+package for x86_64 Linux (all five libraries and the headers, built with CUDA 12.4 on Ubuntu
+22.04): the C libraries run with glibc 2.35 and an NVIDIA driver for CUDA 12 or newer, and
+export only the C interface; it is built and linked by the CI but has not been run on an x86_64
+GPU (the measurements are from Jetson Orin). A host that builds gpu-maps inside its own tree
 (`add_subdirectory`, as bpftime does) gets the same `gpu_maps::` targets and installs nothing of
 it. The version is in `capi/gpu_maps_version.h`; before 1.0 a new minor version may change the
 interface, a new patch version does not ([CHANGELOG.md](CHANGELOG.md)).
@@ -124,8 +129,9 @@ environment-variable names carry a `bpftime` prefix.
 ## Tests
 
 `ctest` runs all of them (label `gpu`: they need a GPU and nvcc; `nvcc`: nvcc only). The GitHub
-workflow runs the build without CUDA, the tests that need neither, the install and a project that
-uses it.
+workflow builds without CUDA, and with CUDA 12.4 in a container (the tests that need no GPU,
+the install used by a C and a CUDA project), and on a version tag attaches the x86_64 package to
+the release.
 
 - `test/recwait/build_run.sh <build dir> [cases]`: the wait mode. 32 times the stream's size
   through the overflow with every record delivered once (contents checked, also 36-word records,
