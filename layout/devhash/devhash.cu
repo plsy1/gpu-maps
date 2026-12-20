@@ -1,10 +1,8 @@
-// The device hash map's GPU functions (BPF_MAP_TYPE_GPU_DEVICE_HASH_MAP, 1533;
-// plan results gpu/hash-build-plan-20261127, step S3). A port of round two's
-// tested protocol (results gpu/hash-round2-20261127, c5/src/c5.cu, protocol
-// v2: claim the slot, then reserve a row), on the block layout of
+// The device hash map's GPU functions (BPF_MAP_TYPE_GPU_DEVICE_HASH_MAP,
+// 1533): claim the slot, then reserve a row, on the block layout of
 // ../gpu_devhash_layout.h.
 //
-// Shipped as ../devhash_ptx.h (make -C gpu_maps/layout/devhash): the
+// Shipped as ../devhash_ptx.h (make -C layout/devhash): the
 // routing pass puts this text at the start of a patched module that calls
 // these functions; it is never part of the shared trampoline, which stays
 // sm_61-legal. Three functions, u64 parameters and results:
@@ -71,7 +69,7 @@ constexpr u64 R_E2BIG = (u64)-7;
 constexpr u64 R_EINVAL = (u64)-22;
 constexpr u64 R_NO_COPY = (u64)-1;
 
-// outcome codes (test builds), as round two's
+// outcome codes (test builds)
 enum : u32 {
 	OC_NONE = 0,
 	OC_HIT = 1,

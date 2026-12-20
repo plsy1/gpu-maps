@@ -1,10 +1,8 @@
 #ifndef BPFTIME_GPU_MAPS_MODEL_DELIVER_HPP
 #define BPFTIME_GPU_MAPS_MODEL_DELIVER_HPP
 // The delivery of the sum array (1531), the per-thread array (1532) and
-// the device hash map (1533): one thread, one stream, one schedule (plan
-// gpu/extract-plan-20261214, step X4; moved from
-// runtime/src/bpf_map/gpu/nv_gpu_model_maps.cpp, whose comments describe
-// it). A snapshot kernel reads each word with ld.relaxed.gpu (morally
+// the device hash map (1533): one thread, one stream, one schedule. A
+// snapshot kernel reads each word with ld.relaxed.gpu (morally
 // strong with the programs' gpu-scope atomic adds) and sums the shards into
 // pinned staging that only it writes; after a successful query of its
 // stream the thread copies staging into the host's values. Deliveries
@@ -20,9 +18,10 @@
 
 namespace bpftime_gpu_maps::model
 {
-// The device hash map as the delivery sees it (step X4; the map itself
-// stays with its host until step X5): the calls the delivery loop makes on
-// it. bpftime: an adapter over nv_gpu_device_hash_map_impl.
+// The device hash map as the delivery sees it: the calls the delivery loop
+// makes on it. bpftime: an adapter over nv_gpu_device_hash_map_impl (whose
+// claim spans processes); mirror_hash_target below for a host with one
+// process.
 class hash_target {
     public:
 	virtual ~hash_target() = default;
@@ -51,7 +50,7 @@ CUdeviceptr device_array_copy(const array_view &map);
 bool register_device_hash(hash_target *map, CUdeviceptr block,
 			  uint64_t max_entries, uint64_t shards,
 			  uint64_t *companion);
-// The device part of a 1533 copy (step X5): the device's shards, the block
+// The device part of a 1533 copy: the device's shards, the block
 // built from img and uploaded, the mirror seeded for a first copy, the map
 // registered for delivery through target. 0 on a failure (*why set; the
 // block freed, a mirror it seeded emptied); an exception after cleaning up is
@@ -62,7 +61,7 @@ CUdeviceptr make_hash_block(bpftime_gpu_maps::hash::mirror_view &map,
 			    uint64_t *shards, const char **why);
 // Tests: fail the block's allocation.
 void set_hash_copy_failure_for_test(bool fail);
-// A hash target for a host with one process (step X5): the claim is always
+// A hash target for a host with one process: the claim is always
 // held, the mirror operations are the layer's.
 class mirror_hash_target final : public hash_target {
 	bpftime_gpu_maps::hash::mirror_view m;
@@ -108,7 +107,7 @@ class mirror_hash_target final : public hash_target {
 // One delivery of every registered map now, on the calling thread; final
 // marks the maps' status. Returns the number of maps delivered.
 int deliver_now(bool final);
-// Tests (as before the move).
+// Tests.
 size_t registered_hash_count_for_test();
 void set_devhash_count_after_snapshot_for_test(bool on);
 uint64_t devhash_skipped_deliveries_for_test();

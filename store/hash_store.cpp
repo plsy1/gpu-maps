@@ -1,8 +1,4 @@
-// The device hash map's mirror (hash_store.hpp). Moved from
-// runtime/src/bpf_map/gpu/nv_gpu_device_hash_map.cpp in step X5 of plan
-// gpu/extract-plan-20261214; the bodies are unchanged but for the class name,
-// the test hook and the log macro (mirror_live_header's PHASE check stays
-// with the host).
+// The device hash map's mirror (hash_store.hpp).
 #include "hash_store.hpp"
 #include "gpu_maps_log.hpp"
 #include <atomic>

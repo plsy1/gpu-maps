@@ -1,8 +1,8 @@
 #ifndef BPFTIME_GPU_MAPS_MODEL_STORE_HPP
 #define BPFTIME_GPU_MAPS_MODEL_STORE_HPP
 // The sum array (1531) and the per-thread array (1532): their status words
-// and a view over the host's buffers (plan gpu/extract-plan-20261214, step
-// X4), and the device hash map's (1533) status words, which the delivery
+// and a view over the host's buffers, and the device hash map's (1533)
+// status words, which the delivery
 // writes. bpftime keeps the buffers in its shared segment; the view holds
 // this process's addresses and is made per map in the process that uses it.
 #include <cstdint>
@@ -35,7 +35,7 @@ enum model_status_word : uint64_t {
 	GPU_MODEL_STATUS_WORDS = 8,
 };
 
-// Status words of 1533 (plan D12): 0-5 as 1531's, then the device's loss
+// Status words of 1533: 0-5 as 1531's, then the device's loss
 // counts, the reservation count, live and refused slots.
 enum devhash_status_word : uint64_t {
 	DEVHASH_STATUS_DELIVERIES = 0,

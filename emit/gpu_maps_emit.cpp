@@ -1,6 +1,5 @@
-// The map model's PTX emitters (gpu_maps_emit.hpp). Moved from
-// attach/nv_attach_impl/nv_thread_local_routing.cpp in step X1 of plan
-// gpu/extract-plan-20261214; the text they produce is unchanged.
+// The map model's PTX emitters (gpu_maps_emit.hpp). test/emit_golden holds
+// their text over every branch.
 #include "gpu_maps_emit.hpp"
 #include "gpu_recwait_layout.h"
 #include "gpu_devhash_layout.h"
@@ -197,9 +196,9 @@ bool hash_has_copy(const hash_map_desc &d)
 	       bpftime_devhash::geometry_valid(d.max_entries, d.shards);
 }
 
-// A constant-fd lookup of a 1533 map with a device copy (plan S6): the key's
-// home slot and one strong load of its header (D4: every header load of the
-// inline path is ld.relaxed.gpu.global); live K: the value's address, the
+// A constant-fd lookup of a 1533 map with a device copy: the key's home
+// slot and one strong load of its header (every header load of the inline
+// path is ld.relaxed.gpu.global); live K: the value's address, the
 // calling thread's shard of its row below r, the row's single word above;
 // empty: NULL; anything else (another key, claiming, refused, opaque): the
 // walk in __bpftime_devhash_lookup. One mov at the join writes the
@@ -344,7 +343,7 @@ std::string slot_add_u64(const std::string &addr, const std::string &value,
 	return o.str();
 }
 
-// ------------------------------------------- record streams (1534, B6)
+// ------------------------------------------- record streams (1534)
 
 std::string record_output(const rec_stream_desc &d, long long fd, int n,
 			  long long size, bool ptr_ok, const std::string &ptr,
@@ -368,8 +367,8 @@ std::string record_output(const rec_stream_desc &d, long long fd, int n,
 		return count(CTR_ALIGN, "not an 8-aligned frame slot (-EFAULT)");
 	if (!info_has_buffers(d.packed))
 		return count(CTR_NORING, "no buffers here (-ENOBUFS)");
-	// Plan step S6: emit's hint inline (W1; closed tested first, then
-	// COUNT >= CAP), the refusal counted on the row's word of the SM group
+	// emit's hint inline (closed tested first, then COUNT >= CAP), the
+	// refusal counted on the row's word of the SM group
 	// (counter_shard_sm, as count_row) and answered as emit answers it; the
 	// call only for an open word below CAP (emit keeps its own hint for a
 	// word that fills or closes in between).

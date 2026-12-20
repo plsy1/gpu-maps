@@ -1,8 +1,7 @@
 // Test kernels for the device hash map's GPU functions (tests only: shipped
-// as ../devhash_test_ptx.h, one whole module per build of devhash.cu). A port
-// of round two's stress kernels (results gpu/hash-round2-20261127,
-// c5/src/c5.cu: k_ops, k_reader) onto the shipped functions and the block
-// layout of ../gpu_devhash_layout.h.
+// as ../devhash_test_ptx.h, one whole module per build of devhash.cu): stress
+// kernels (k_ops, k_reader) over the shipped functions and the block layout
+// of ../gpu_devhash_layout.h.
 //
 // devhash_k_ops: each thread takes its key, looks it up, adds 1 through the
 // returned pointer on a hit, and otherwise inserts with BPF_NOEXIST (value
@@ -51,7 +50,7 @@ static __device__ __forceinline__ u32 key_of_index(const params &p, u32 j)
 {
 	return j * p.key_mul + p.key_add;
 }
-// one key per thread when nkeys == n_threads, else round two's scrambling
+// one key per thread when nkeys == n_threads, else a scrambling of them
 static __device__ __forceinline__ u32 keyidx_of_tid(u32 tid, u32 nkeys,
 						    u32 n_threads)
 {

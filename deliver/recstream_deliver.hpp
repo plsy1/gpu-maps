@@ -1,14 +1,13 @@
 #ifndef BPFTIME_GPU_MAPS_RECSTREAM_DELIVER_HPP
 #define BPFTIME_GPU_MAPS_RECSTREAM_DELIVER_HPP
-// The delivery of the record stream (1534, stage one; results
-// gpu/rec-design-20261129, STAGE1.md sections 4-7, build step B5).
+// The delivery of the record stream (1534).
 //
 // The pre-pass makes this process's device block of each 1534 map its CUDA
 // programs may use (make_block, a context current):
 // - the process that claims the map (OWNER_PID) gets the full block
 //   (header, word, reader state, counters, two buffers of E slots), zeroed,
 //   its epoch seeded from the last clean exit, and pinned staging whose
-//   host pointer must equal its device pointer (C2; otherwise the map is
+//   host pointer must equal its device pointer (otherwise the map is
 //   refused here);
 // - any other process gets a counters-only block (the word closed): its
 //   routed calls count NORING, and its passes add its counter rows to the
@@ -19,15 +18,13 @@
 //   pointers that differ) is settled before the claim; a claim followed by
 //   a failed allocation is given back.
 //
-// Moved from runtime/src/bpf_map/gpu/nv_gpu_record_stream_agent.hpp in step
-// X2 of plan gpu/extract-plan-20261214; the host calls go through
-// gpu_maps_host.h.
+// The host's calls go through gpu_maps_host.h.
 //
-// Delivery: one thread of its own (not the 1531/1533 drain thread: its
-// passes keep a 5 ms period that the drain loop's 20 ms cadence would not;
-// PLAN decision 3 had it on that thread), a stream per map at the greatest
-// priority (a pass may still queue behind a long kernel of the
-// application: streams share hardware queues on the Orin, B3). A pass is
+// Delivery: one thread of its own (not the snapshot maps' drain thread: its
+// passes keep a 5 ms period that the drain loop's 20 ms cadence would not),
+// a stream per map at the greatest priority (a pass may still queue behind
+// a long kernel of the application: streams share hardware queues on the
+// Orin). A pass is
 // the switch kernel, then the scan kernel when it has grant, late_ok or
 // final; one pass in flight per map, found done by a stream query (a pass
 // in flight is a state, not a wait); then the consume step: the job's
@@ -51,10 +48,7 @@
 
 namespace bpftime_gpu_maps::recstream
 {
-// The room rule (STAGE1 section 5): a seal is granted only if the queue
-// keeps room for a whole buffer beside the entries in it (used) and the
-// records the device still holds (reserve).
-// Blocks of 256 threads for a scan of a buffer of e records (R2): the scan
+// Blocks of 256 threads for a scan of a buffer of e records: the scan
 // strides over the records written by its grid's size, so the grid is capped
 // at the default size's (128 blocks); a larger grid only launched blocks
 // that exit at once (E = 2,162,688: 402 us per delivery against 13 us).
@@ -66,12 +60,15 @@ inline uint32_t scan_blocks(uint64_t e)
 	return (uint32_t)(want == 0 ? 1 : (want < cap ? want : cap));
 }
 
+// The room rule: a seal is granted only if the queue keeps room for a
+// whole buffer beside the entries in it (used) and the records the device
+// still holds (reserve).
 inline bool grants(uint64_t qe, uint64_t used, uint64_t reserve, uint64_t e)
 {
 	return used <= qe && reserve <= qe - used && qe - used - reserve >= e;
 }
 
-// The consume step's copy (B1, results gpu/rsd-20261214): a staging slot
+// The consume step's copy: a staging slot
 // (tag word, S payload) and a queue entry (header word, S payload) have the
 // same size, so the slots are copied in chunks (one memcpy each, cut by the
 // queue's wrap and by the room) and then walked in the queue: written slots
@@ -85,7 +82,7 @@ inline bool grants(uint64_t qe, uint64_t used, uint64_t reserve, uint64_t e)
 struct enqueue_counts {
 	uint64_t took = 0, enq = 0, no_room = 0;
 };
-// Chunks are cut at chunk_bytes (B2): a chunk as large as the room (up to
+// Chunks are cut at chunk_bytes: a chunk as large as the room (up to
 // hundreds of MB) was streamed from DRAM twice, once by the copy and once by
 // the header walk; at 64 KiB the walk finds the entries in cache.
 constexpr uint64_t ENQUEUE_CHUNK_BYTES = 64 * 1024;
@@ -172,7 +169,7 @@ CUdeviceptr find_wait_ctl(const uint64_t *area_words, uint64_t generation);
 // registers it for delivery; returns it (0: refused). Never throws. The
 // area must stay at this address for the process's life.
 CUdeviceptr make_block(const area_view &area);
-// Pre-waits (gpu/pw-20261218). An application call that blocks the host until
+// Pre-waits. An application call that blocks the host until
 // the GPU has run the work queued before it (a synchronous copy, cuMemFree,
 // cuMemFreeHost, an asynchronous copy to pageable memory) holds every other
 // thread's kernel launch in the context until it returns, so the delivery,

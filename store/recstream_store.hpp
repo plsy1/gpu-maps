@@ -1,8 +1,8 @@
 #ifndef BPFTIME_GPU_MAPS_RECSTREAM_STORE_HPP
 #define BPFTIME_GPU_MAPS_RECSTREAM_STORE_HPP
 // The record stream's CPU side (1534): the area every process that uses the
-// map shares (STAGE1 sections 5, 7, 8), and every operation on it, as a view
-// over the area's words (plan gpu/extract-plan-20261214, step X2). The host
+// map shares, and every operation on it, as a view over the area's words.
+// The host
 // keeps the area (bpftime: a buffer in its shared segment, which may be
 // mapped at a different address in each process, so a view is made per use
 // and holds no pointer beyond the call):

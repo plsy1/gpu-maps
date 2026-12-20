@@ -4,7 +4,7 @@
 // and the snapshot's staging. Users:
 // - the device functions (devhash/devhash.cu, shipped as ../devhash_ptx.h,
 //   which has every constant and offset below compiled in: after changing
-//   this file, regenerate it with make -C gpu_maps/layout/devhash);
+//   this file, regenerate it with make -C layout/devhash);
 // - the routing pass's inline hit path (constants taken from here at patch
 //   time);
 // - the runtime map object (seal image, delivered mirror, takeover image);
@@ -18,8 +18,8 @@
 //   4 opaque: exactly the word 4, occupied with no key. Only the host writes
 //   it (the CPU mirror's gap repair, takeover seeding).
 // A walk decides on the state first: 0 stops, 4 and states above 4 are
-// walked past, and 1-3 belong to the key in the key field. (C5, round two,
-// compared the key first, which would take opaque for key 0's slot.)
+// walked past, and 1-3 belong to the key in the key field. (Comparing the
+// key first would take opaque for key 0's slot.)
 //
 // Device block (extra_buffer, zeroed, regions REGION_ALIGN-aligned):
 //   control words [CTL_WORDS]  magic, geometry, the reservation count

@@ -1,5 +1,5 @@
-// The record stream's wait-when-full mode: the overflow channel's layout
-// (plan gpu/wait-plan-20261217). Separate from gpu_recstream_layout.h, so the
+// The record stream's wait-when-full mode: the overflow channel's layout.
+// Separate from gpu_recstream_layout.h, so the
 // stream's own layout, fingerprint and device text stay as they are for maps
 // without the mode.
 //
@@ -23,8 +23,8 @@
 // or counted.
 //
 //   control block (device memory, CTL_BYTES): HEAD and TAIL on their own
-//     lines (device-scope atomics: in host memory they cost about 230x,
-//     results gpu/wait-plan-20261217), the constants the writer reads, the
+//     lines (device-scope atomics: in host memory they cost about 230x),
+//     the constants the writer reads, the
 //     device counters
 //   bell (mapped pinned host memory, BELL_BYTES): DOORBELL, GONE, DIRTY, BEAT on
 //     their own lines (system scope)
@@ -111,8 +111,8 @@ constexpr uint64_t OH_STATUS = 3 * OH_LINE_WORDS;
 constexpr uint64_t OH_MAGIC_VALUE = 0x74696177636572ull; // "recwait"
 // Overflow status words (C API: GPU_MAPS_C_WAIT_STATUS + w).
 enum : uint32_t {
-	OS_FROM_HINT = 0, // copies of the device counters, refreshed by
-	OS_FROM_EMIT = 1, // the drainer
+	OS_FROM_HINT = 0, // copies of the device counters, refreshed at
+	OS_FROM_EMIT = 1, // exit
 	OS_WRITTEN = 2,
 	OS_DROP_GONE = 3,
 	OS_WAITS = 4,

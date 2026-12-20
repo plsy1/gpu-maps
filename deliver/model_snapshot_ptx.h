@@ -70,7 +70,7 @@ $L_done:
 
 // ------------------------------------------- the device hash map (1533)
 //
-// The hash snapshot (plan S4, D14): one item per directory slot, then one
+// The hash snapshot: one item per directory slot, then one
 // per loss counter, then the reservation count.
 //   slot i     the raw header, loaded with ld.acquire.gpu.global (it pairs
 //              with the inserts' st.release.gpu of live and refused: a

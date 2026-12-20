@@ -1,8 +1,7 @@
-# The record stream's GPU functions as PTX text (1534, stage one; results
-# gpu/rec-design-20261129, STAGE1.md). Both outputs are checked in, as
-# attach/nv_attach_impl/trampoline_ptx.h is; regenerate them after changing recstream.cu,
+# The record stream's GPU functions as PTX text. Both outputs are checked
+# in; regenerate them after changing recstream.cu, recstream_reader.cu,
 # recstream_harness.cu or ../gpu_recstream_layout.h:
-#   make -C gpu_maps/layout/recstream
+#   make -C layout/recstream
 #
 # ../recstream_ptx.h       RECSTREAM_PTX: the three functions only, without
 #                          the module header and with .visible dropped (the

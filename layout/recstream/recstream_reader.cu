@@ -1,6 +1,5 @@
-// The record stream's reader kernels (1534, stage one; results
-// gpu/rec-design-20261129, STAGE1.md section 4, designs/DESIGN-v2.md
-// 4.3-4.5), on the block layout of ../gpu_recstream_layout.h.
+// The record stream's reader kernels (1534), on the block layout of
+// ../gpu_recstream_layout.h.
 //
 // Shipped as a whole module in ../recstream_ptx.h (RECSTREAM_READER_PTX),
 // loaded by the agent with cuModuleLoadData beside the application's modules.
@@ -10,14 +9,14 @@
 // bpftime_rec_switch(block, staging, pass, flags, cap, s): 96 threads.
 //   Thread 0 owns the shard: the quiet test (a RETIRED buffer whose done
 //   equals its n becomes FREE), the peek of the word, the first matching row
-//   of STAGE1's table (X, S, E, H, B, C), its action on the word (every seal
+//   of the row table (X, S, E, H, B, C: ROW_* in the layout), its action on the word (every seal
 //   and close one atom.acq_rel exchange, whose old value is the authority for
 //   every count; a CLAMP one relaxed compare-and-swap), its bookkeeping, the
 //   job words, the staging header. Threads 1-64 sum the 32 lane words of one
 //   (counter row, SM group) into staging. Every reader-state access is a
-//   strong relaxed .gpu access (done's store of 0 must be: SPEC 5.2).
+//   strong relaxed .gpu access (done's store of 0 must be).
 // bpftime_rec_scan(block, staging, pass, cap, s): T threads, any grid,
-//   striding by T over the job's slots (SPEC 4.4; one thread per slot when
+//   striding by T over the job's slots (one thread per slot when
 //   T >= n). A job runs only if job_pass is this pass. Slot i < n[job_buf]:
 //   acquire the commit word; this lap's and this slot's: copy the record
 //   words to staging (the warp copies its valid slots' words together,
@@ -242,7 +241,7 @@ extern "C" __global__ void __launch_bounds__(96)
 		done[A] = 0;
 		seals++;
 		r.set(rs_n(A), na);
-		r.set(rs_done(A), 0); // a strong store (SPEC 5.2)
+		r.set(rs_done(A), 0); // a strong store
 		r.set(rs_state(A), BS_RETIRED);
 	};
 	switch (row) {

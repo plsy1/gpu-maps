@@ -1,5 +1,5 @@
-# The overflow channel's device code as PTX text (wait-when-full mode; plan
-# gpu/wait-plan-20261217). The output is checked in, as ../recstream_ptx.h is;
+# The overflow channel's device code as PTX text (wait-when-full mode). The
+# output is checked in, as ../recstream_ptx.h is;
 # regenerate it after changing recwait.cu or ../gpu_recwait_layout.h:
 #   make -C layout/recwait
 #

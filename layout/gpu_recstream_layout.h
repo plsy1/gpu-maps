@@ -41,7 +41,8 @@
 // A counters-only block (a process without buffers) is the first 16,896 B,
 // with the word closed.
 //
-// Staging (pinned host memory; host pointer == device pointer, check C2):
+// Staging (pinned host memory; host pointer == device pointer, checked at
+// set-up):
 //   header      [0, 128)       16 words written by the switch kernel
 //   counter sums[128, 640)     per (row, SM group): 8 x 8 words
 //   fault counts[640, 704)     TAKE_FAULT, CHAIN_FAULT, TAG_MISMATCH
@@ -180,9 +181,8 @@ RECSTREAM_HD constexpr uint64_t geom_rec_words(uint64_t g)
 // row counts attempts, and readers sum all 256 slots (the reader kernel each
 // group's 32, the host the groups). The device functions (recstream.cu) and
 // the routing pass's inline refusal count on their SM group's first slot,
-// counter_shard_sm (plan gpu/opt-plan-20261207 step S6: a warp's lanes add to
-// one word, combined into one atomic); the trampoline's UNROUTED count keeps
-// the lane.
+// counter_shard_sm (a warp's lanes add to one word, combined into one
+// atomic); the trampoline's UNROUTED count keeps the lane.
 enum : uint32_t {
 	CTR_FULL = 0, // refused at the hint: COUNT >= CAP (F1, -ENOSPC)
 	CTR_CLOSED = 1, // refused at the hint: word closed (F2, -EAGAIN)
@@ -303,7 +303,7 @@ RECSTREAM_HD constexpr uint32_t rs_done(uint32_t b)
 // tests the state of the open buffer.
 enum : uint32_t { BS_FREE = 0, BS_ACTIVE = 1, BS_RETIRED = 2 };
 enum : uint32_t { JOB_NONE = 0, JOB_FIRST = 1, JOB_RESCAN = 2 };
-// The switch kernel's rows (STAGE1 section 4); 0 = no row ran.
+// The switch kernel's rows (recstream_reader.cu); 0 = no row ran.
 enum : uint32_t {
 	ROW_NONE = 0,
 	ROW_X = 1, // final: close
@@ -357,8 +357,8 @@ constexpr uint64_t STG_SLOTS_OFF = STG_FAULT_OFF + 64;
 // Staging header words, written by the switch kernel's shard thread: the
 // reader state after the row's bookkeeping, before this pass's scan: a buffer
 // sealed in this pass shows its new n and done 0, the other one n and done as
-// read in the quiet test (STAGE1 section 4 step 3 says "as read in the quiet
-// test"; the room rule's reserve needs the values after the row). The fault
+// read in the quiet test (the room rule's reserve needs the values after the
+// row). The fault
 // counts (STG_FAULT_OFF) are those of the scans of earlier passes.
 enum : uint32_t {
 	SH_PASS = 0,
@@ -698,7 +698,7 @@ constexpr uint64_t layout_fingerprint()
 
 constexpr uint64_t RECSTREAM_LAYOUT_FP = layout_fingerprint();
 
-// The figures of STAGE1 section 2 (16-B records at the default E).
+// The sizes at the default E for 16-B records.
 static_assert(device_bytes(32768, 16) == 1589760, "device block");
 static_assert(staging_bytes(32768, 16) == 787136, "staging");
 static_assert(shared_bytes(32768, 16) == 1581056, "shared segment");

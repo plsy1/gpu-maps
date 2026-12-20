@@ -1,7 +1,7 @@
 #ifndef BPFTIME_GPU_MAPS_HOST_CALLS_HPP
 #define BPFTIME_GPU_MAPS_HOST_CALLS_HPP
 // The host's calls (gpu_maps_host.h) with their defaults, for the layer's
-// deliveries (step X4: shared by the record stream's and the arrays').
+// deliveries.
 #include "gpu_maps_host.h"
 #include "cuda.h"
 #include <cstdint>

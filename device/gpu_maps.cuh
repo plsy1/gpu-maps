@@ -67,8 +67,8 @@ __device__ __forceinline__ void slot_add(uint64_t slot, uint64_t v)
 // W3 the record's words stored weak into the slot, W4 the release store of the
 // commit. Under a host's register cap (NVBit's 24) the call of the emit and the
 // record copied through local memory cost about 47 local-memory operations
-// against 16 inline, and the inline form matched NVBit's channel
-// (results gpu/nw-20261218); PTX hosts keep the call (no gain, gpu/iw-20261218).
+// against 16 inline, and the inline form matched NVBit's channel; PTX hosts
+// keep the call (inlining it there gained nothing).
 __device__ __forceinline__ int64_t emit_inline(uint64_t g, uint64_t geom,
 						const void *rec)
 {
@@ -131,7 +131,7 @@ __device__ __forceinline__ int64_t emit_words(uint64_t g, uint64_t geom, const u
 // compile time, as geom's record words): an nvcc-compiled probe keeps them in
 // registers. A record built in a struct and passed by pointer is read here as
 // 64-bit words, which keeps the struct in local memory (NVBit block_sched:
-// 6.5 against 8.3 t/s, results gpu/nw-20261218). 0 written; -28 no room
+// 6.5 against 8.3 t/s). 0 written; -28 no room
 // (counted); -11 the stream is closed (counted).
 template <int N>
 __device__ __forceinline__ int64_t record_output_words(uint64_t base, uint64_t geom,
@@ -208,7 +208,7 @@ __device__ __forceinline__ int64_t record_output_wait(uint64_t base, uint64_t ge
 // record array whose address the overflow call takes lives in this frame, not
 // the writer's, so the writer's fast path saves no more registers than
 // record_output_words (NVBit block_sched: hotspot +5.8% over drop mode with it
-// in the writer, results gpu/ww-20261219).
+// in the writer).
 template <int N>
 struct words_by_value {
 	uint64_t v[N];

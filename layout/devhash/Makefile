@@ -1,8 +1,7 @@
-# The device hash map's GPU functions as PTX text (plan results
-# gpu/hash-build-plan-20261127, S3). Both outputs are checked in, as
-# attach/nv_attach_impl/trampoline_ptx.h is; regenerate them after changing devhash.cu,
-# devhash_harness.cu or ../gpu_devhash_layout.h:
-#   make -C gpu_maps/layout/devhash
+# The device hash map's GPU functions as PTX text. Both outputs are checked
+# in; regenerate them after changing devhash.cu, devhash_harness.cu or
+# ../gpu_devhash_layout.h:
+#   make -C layout/devhash
 #
 # ../devhash_ptx.h   DEVHASH_PTX: the three functions only, without the
 #                    module header and with .visible dropped (the routing

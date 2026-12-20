@@ -1,9 +1,7 @@
 // The record stream's GPU functions (BPF_MAP_TYPE_GPU_RECORD_STREAM_MAP,
-// 1534, stage one; results gpu/rec-design-20261129, STAGE1.md section 3 and
-// designs/DESIGN-v2.md 3.2-3.3), on the block layout of
-// ../gpu_recstream_layout.h.
+// 1534), on the block layout of ../gpu_recstream_layout.h.
 //
-// Shipped as ../recstream_ptx.h (make -C gpu_maps/layout/recstream):
+// Shipped as ../recstream_ptx.h (make -C layout/recstream):
 // the routing pass puts this text at the start of a patched module that
 // calls these functions; it is never part of the shared trampoline, which
 // stays sm_61-legal. Three functions, u64 parameters and results:
@@ -19,7 +17,7 @@
 //   __bpftime_recstream_layout_fp()
 //     the layout fingerprint this text was built with
 //
-// The writer (SPEC 3.2 with NSH = 1): W1 a strong relaxed load of the word,
+// The writer, in four steps: W1 a strong relaxed load of the word,
 // a hint only (closed: F2; COUNT >= CAP: F1); W2 atom.acquire add of 0x40,
 // which selects the buffer and reserves the slot in one read-modify-write
 // (closed or i >= CAP: counted by the word itself; acquire only: it orders
@@ -29,7 +27,7 @@
 // generic 8-byte loads from the caller, weak 8-byte stores into the slot this
 // thread alone holds in this lap; W4 the commit word with st.release. F1 and
 // F2 are one red.relaxed each on their counter row's word of the SM group
-// (counter_shard_sm; plan step S6), and so are __bpftime_recstream_count's
+// (counter_shard_sm), and so are __bpftime_recstream_count's
 // rows. Every attempt performs exactly one count: W2's add or one counter add.
 // The routing pass puts W1 (the hint, F1, F2) inline before the emit call
 // (rec_output); emit keeps its own W1 for the word filling or closing between
@@ -40,7 +38,7 @@
 // 2 F1 returns without counting; 3 counts on the (SM, lane) slot instead of
 // the SM group's word. BPFTIME_RECSTREAM_TEST_NO_HINT (tests
 // only): no W1, every attempt reaches W2, as a hint read before the word
-// filled or closed (C3's stale hint). BPFTIME_RECSTREAM_TEST_STALL (tests
+// filled or closed (a stale hint). BPFTIME_RECSTREAM_TEST_STALL (tests
 // only): the first writer of a chosen slot of a chosen buffer (up to two
 // stalls, HDR_TEST_STALL) returns after W3 without W4 and leaves its slot
 // and commit word in that stall's HDR_TEST_SLOT and HDR_TEST_COMMIT; the

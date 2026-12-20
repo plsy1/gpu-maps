@@ -32,8 +32,9 @@ cmake --build build -j
 
 Device code needs sm_70 or later. `-DGPU_MAPS_WITH_CUDA=OFF` builds only the layouts, the
 emitters and `libgpu_maps_emit_c.so`. After changing a device source or a layout header,
-regenerate the PTX headers with `make -C layout/devhash` and `make -C layout/recstream`
-(clang 16 or later).
+regenerate the PTX headers with `make -C layout/devhash`, `make -C layout/recstream` and
+`make -C layout/recwait` (clang 16 or later). `test/emit_golden/run.sh` checks that the
+emitters' text is unchanged.
 
 | Directory | Contents |
 |---|---|

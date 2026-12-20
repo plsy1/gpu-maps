@@ -1,7 +1,4 @@
-// The record stream's area (gpu_maps/store/recstream_store.hpp). Moved from
-// runtime/src/bpf_map/gpu/nv_gpu_record_stream_map.cpp in step X2 of plan
-// gpu/extract-plan-20261214; the bodies are unchanged but for the class name,
-// the log macro and the batch type.
+// The record stream's area (recstream_store.hpp).
 #include "recstream_store.hpp"
 #include "gpu_maps_log.hpp"
 #include <cerrno>
@@ -18,7 +15,7 @@ namespace
 {
 // kill(pid, 0) finds the process (EPERM: it exists, under another user).
 // Pid reuse can make a dead owner look alive, and a pid of another pid
-// namespace means nothing (STAGE1 section 7: stated, not handled).
+// namespace means nothing (stated, not handled).
 bool pid_alive(uint64_t pid)
 {
 	if (pid == 0 || pid > (uint64_t)INT32_MAX)

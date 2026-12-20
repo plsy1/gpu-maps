@@ -1,8 +1,7 @@
 #ifndef BPFTIME_GPU_MAPS_HOST_H
 #define BPFTIME_GPU_MAPS_HOST_H
-/* The interface a host of the map model implements (plan
- * gpu/extract-plan-20261214, section 3; step X2: what the record stream's
- * delivery calls). C-callable: a struct of function pointers and a context.
+/* The interface a host of the map model implements: what the layer's
+ * deliveries call. C-callable: a struct of function pointers and a context.
  * Any pointer may be null; the default applies:
  *   log                    none
  *   wake_consumers         none
@@ -57,14 +56,14 @@ struct gpu_maps_host {
 	/* Registers the layer's exit delivery (called at the first block). */
 	void (*at_exit)(void *ctx, void (*fn)(void));
 	/* Probed launches the host noted after the application's last
-	 * synchronization (step X4; the arrays' LAUNCHES_AFTER_LAST_SYNC). */
+	 * synchronization (the snapshot maps' LAUNCHES_AFTER_LAST_SYNC). */
 	uint64_t (*launches_since_last_sync)(void *ctx);
 };
 
 void gpu_maps_set_host(const struct gpu_maps_host *host);
 /* The layer's deliveries each add a listener here; the layer registers one
  * dispatcher with the host (set_app_sync_listener) at the first one, so the
- * host keeps a single slot (step X4). */
+ * host keeps a single slot. */
 void gpu_maps_add_sync_listener(void (*fn)(void));
 const struct gpu_maps_host *gpu_maps_get_host(void);
 

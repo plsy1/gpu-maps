@@ -1,6 +1,6 @@
 #ifndef BPFTIME_GPU_MAPS_EMIT_HPP
 #define BPFTIME_GPU_MAPS_EMIT_HPP
-// The map model's PTX emitters (plan gpu/extract-plan-20261214, step X1).
+// The map model's PTX emitters.
 // Each function returns the PTX text of one map operation, from the map's
 // descriptor (its device copy and geometry, which go into the text as
 // immediates) and the names of the registers the host's probe code uses.
@@ -43,7 +43,7 @@ struct hash_map_desc {
 	uint64_t max_entries;
 	uint64_t shards; // as 1531's
 	// K's live header at patch time, 0 when not live (or unknown); the
-	// host supplies it (plan section 3, interface 4)
+	// host supplies it
 	std::function<uint64_t(uint32_t key)> live_header;
 };
 // Record streams (1534).
@@ -83,7 +83,8 @@ std::string device_array_lookup(const device_array_desc &d, long long fd,
 				int fwd_width);
 
 bool hash_has_copy(const hash_map_desc &d);
-// word: the symbol of the key's .const word (plan S5), "" for none.
+// word: the symbol of the key's .const word (its live header, supplied by
+// the host at patch time), "" for none.
 std::string hash_lookup(const hash_map_desc &d, long long fd, int n,
 			const std::string &key_ptr, const std::string &ret,
 			const std::string &fwd, int fwd_width,
@@ -96,7 +97,7 @@ std::string hash_update(const hash_map_desc &d, long long fd, int n,
 // A 64-bit add of value to a slot a sum-array or per-thread-array lookup
 // returned (register addr, a global address from the layer's own copy):
 // the block bpftime's routing writes for a program's atom.add on such an
-// address (step X4), with an atom when dest names a register, else a red.
+// address, with an atom when dest names a register, else a red.
 // id numbers the block's register (unique per function).
 std::string slot_add_u64(const std::string &addr, const std::string &value,
 			 const std::string &dest, int id);

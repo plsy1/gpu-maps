@@ -1,9 +1,9 @@
 #ifndef BPFTIME_GPU_MAPS_HASH_STORE_HPP
 #define BPFTIME_GPU_MAPS_HASH_STORE_HPP
 // The device hash map's (1533) mirror: the CPU's copy of the device
-// directory that the delivery keeps (plan gpu/extract-plan-20261214, step
-// X5, narrow cut: the claim, the seal, the writer slots and phase 0 stay
-// with the host; bpftime: nv_gpu_device_hash_map_impl). A view over the
+// directory that the delivery keeps (the claim, the seal, the writer slots
+// and the map's phases stay with the host; bpftime:
+// nv_gpu_device_hash_map_impl). A view over the
 // host's buffers: mhdr[slots] and mval[slots], indexed by slot as the device
 // directory, and the status words (model_store.hpp, DEVHASH_STATUS_*).
 //
@@ -93,7 +93,7 @@ class mirror_view {
 	// key's live header, 0 when it is not live (the host checks that the
 	// map is on the device first)
 	uint64_t mirror_live_header(uint32_t key);
-	// a takeover's image from the mirror (plan D11e)
+	// a takeover's image from the mirror
 	devhash_image takeover_image();
 	// a first copy's image into the empty mirror (before registration)
 	void seed_mirror(const devhash_image &image);

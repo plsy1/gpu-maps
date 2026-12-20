@@ -1,13 +1,14 @@
 #ifndef BPFTIME_GPU_MAPS_C_H
 #define BPFTIME_GPU_MAPS_C_H
-/* The map model's C interface for hosts other than bpftime (plan
- * gpu/extract-plan-20261214, step X3). Two libraries:
- *   libgpu_maps_emit_c.so    the record stream's emitter and device functions
+/* The map model's C interface, for hosts in C. Two libraries:
+ *   libgpu_maps_emit_c.so    the PTX emitters and the device functions' PTX
  *                            (no CUDA: a host's patcher can load it alone)
- *   libgpu_maps_stream_c.so  a record stream in the host's process: its area,
- *                            device block, delivery, batch poll and status
+ *   libgpu_maps_stream_c.so  the maps in the host's process: record streams
+ *                            (area, device block, delivery, batch poll,
+ *                            status), sum and per-thread arrays, device hash
+ *                            maps, and the pre-waits
  * Set the host interface (gpu_maps_c_set_host, a gpu_maps_host of
- * gpu_maps_host.h) before opening a stream. */
+ * gpu_maps_host.h) before opening a map. */
 #include <stdint.h>
 
 #ifdef __cplusplus
@@ -41,7 +42,7 @@ const char *gpu_maps_c_recwait_ptx(void);
  * module's first function (needs sm_70 or later). */
 const char *gpu_maps_c_recstream_ptx(void);
 
-/* Step X4: the sum array (1531) and the per-thread array (1532). A lookup
+/* The sum array (1531) and the per-thread array (1532). A lookup
  * of key register (or immediate) key writes the slot's address into ret
  * (0 for a key or thread outside the map); slot_add adds value (a register
  * or immediate) to it (dest: a register for the old value, or NULL/"" for
@@ -56,7 +57,7 @@ char *gpu_maps_c_array_lookup(uint64_t base, uint64_t value_size,
 char *gpu_maps_c_slot_add(const char *addr, const char *value,
 			  const char *dest, int n);
 
-/* Step X5: the device hash map (1533). A lookup of key (a register or an
+/* The device hash map (1533). A lookup of key (a register or an
  * immediate, 32 bits) writes the value's address (or 0) into ret; an update
  * inserts key with value (BPF_NOEXIST: flags 1) and writes the result into
  * ret. The device functions (gpu_maps_c_devhash_ptx) go once before a patched
@@ -74,7 +75,7 @@ const char *gpu_maps_c_devhash_ptx(void);
 struct gpu_maps_host;
 void gpu_maps_c_set_host(const struct gpu_maps_host *host);
 /* Pre-waits before an application call that would hold other threads' kernel
- * launches until it returns (gpu/pw-20261218); the host calls one just before
+ * launches until it returns; the host calls one just before
  * the original call. Synchronous copies: the stream the call runs on
  * (CU_STREAM_LEGACY, or CU_STREAM_PER_THREAD for the per-thread forms); frees
  * (cuMemFree, cuMemFreeHost): the context; an asynchronous copy to host memory:
@@ -123,7 +124,7 @@ int64_t gpu_maps_c_stream_poll(struct gpu_maps_c_stream *s,
 			       void *ctx, uint64_t max_records);
 uint64_t gpu_maps_c_stream_slot_bytes(struct gpu_maps_c_stream *s);
 uint64_t gpu_maps_c_stream_entries(struct gpu_maps_c_stream *s);
-/* Step X4: a sum array (per_thread 0) or per-thread array (1) in this
+/* A sum array (per_thread 0) or per-thread array (1) in this
  * process: its host buffers, device copy (current context) and delivery.
  * *base: the device copy; *shards: the sum array's shards (1532: 1). NULL
  * on failure. Values: max_entries x threads x value_size bytes after the
@@ -136,7 +137,7 @@ struct gpu_maps_c_array *gpu_maps_c_array_open(uint64_t value_size,
 const uint64_t *gpu_maps_c_array_values(struct gpu_maps_c_array *a);
 uint64_t gpu_maps_c_array_status(struct gpu_maps_c_array *a, uint32_t w);
 
-/* Step X5: a device hash map in this process (one owner, an empty start):
+/* A device hash map in this process (one owner, an empty start):
  * its mirror, device block (current context) and delivery. NULL on failure.
  * entries: up to max live (key, value) pairs of the latest delivery. */
 struct gpu_maps_c_hash;
