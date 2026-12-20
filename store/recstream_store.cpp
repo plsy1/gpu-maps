@@ -45,14 +45,17 @@ uint64_t area_view::state_word()
 	return st2;
 }
 
-void area_view::status_max(uint32_t w, uint64_t v)
+void area_view::format(bool lowered, uint64_t generation)
 {
-	uint64_t *p = word(PH_STATUS + w);
-	uint64_t cur = __atomic_load_n(p, __ATOMIC_RELAXED);
-	while (cur < v && !__atomic_compare_exchange_n(p, &cur, v, false,
-							__ATOMIC_RELAXED,
-							__ATOMIC_RELAXED)) {
-	}
+	w_[MH_MAGIC] = AREA_MAGIC;
+	w_[MH_GEOMETRY] = bpftime_recstream::geometry_word(e, s);
+	w_[MH_E] = e;
+	w_[MH_S] = s;
+	w_[MH_QE] = qe;
+	w_[MH_LOWERED] = lowered ? 1 : 0;
+	w_[MH_GENERATION] = generation;
+	status_store(bpftime_recstream::SW_GEOMETRY,
+		     bpftime_recstream::geometry_word(e, s));
 }
 
 void area_view::publish_status()

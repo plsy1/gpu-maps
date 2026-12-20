@@ -86,6 +86,15 @@ class area_view {
 	{
 		return words() + i;
 	}
+	// *p = max(*p, v), relaxed
+	static void raise_to(uint64_t *p, uint64_t v)
+	{
+		uint64_t o = __atomic_load_n(p, __ATOMIC_RELAXED);
+		while (o < v && !__atomic_compare_exchange_n(p, &o, v, false,
+							     __ATOMIC_RELAXED,
+							     __ATOMIC_RELAXED)) {
+		}
+	}
 
     public:
 	area_view(void *area, uint64_t e, uint64_t s, uint64_t slot, uint64_t qe)
@@ -116,6 +125,10 @@ class area_view {
 	{
 		return w_[MH_GENERATION];
 	}
+	// Formats the map header (the area's creator, once, before any other
+	// use; the area zero-filled): magic, geometry, E, S, QE, whether the
+	// floor was lowered, the generation, and the status word GEOMETRY.
+	void format(bool lowered, uint64_t generation);
 
 	// ---- status words
 	// STATE as a lookup reports it: DIED for a LIVE owner kill(pid, 0)
@@ -137,10 +150,21 @@ class area_view {
 	{
 		__atomic_fetch_add(word(PH_STATUS + w), d, __ATOMIC_RELAXED);
 	}
-	void status_max(uint32_t w, uint64_t v);
+	void status_max(uint32_t w, uint64_t v)
+	{
+		raise_to(word(PH_STATUS + w), v);
+	}
 	// DELIVERIES + 1 (release): the words stored before it are seen by a
 	// lookup that sees the new count
 	void publish_status();
+	// A reader's side of publish_status: DELIVERIES acquired, so the status
+	// words loaded after it are at least those of that publish.
+	void acquire_status()
+	{
+		(void)__atomic_load_n(word(PH_STATUS +
+					   bpftime_recstream::SW_DELIVERIES),
+				      __ATOMIC_ACQUIRE);
+	}
 
 	// ---- the producer (the owning process's agent)
 	// The claim: OWNER_PID 0 -> pid. On success: the gauges (OPEN,
@@ -225,6 +249,24 @@ class area_view {
 	{
 		return *overflow_word(gpu_maps_recwait::OH_QE);
 	}
+	// The overflow queue's positions (as the main queue's: the drainer
+	// writes entries, then publishes its position; the consumer's is
+	// released after each callback).
+	uint64_t overflow_producer_position()
+	{
+		return __atomic_load_n(overflow_word(gpu_maps_recwait::OH_PROD_POS),
+				       __ATOMIC_ACQUIRE);
+	}
+	uint64_t overflow_consumer_position()
+	{
+		return __atomic_load_n(overflow_word(gpu_maps_recwait::OH_CONS_POS),
+				       __ATOMIC_ACQUIRE);
+	}
+	void publish_overflow_entries(uint64_t pos)
+	{
+		__atomic_store_n(overflow_word(gpu_maps_recwait::OH_PROD_POS), pos,
+				 __ATOMIC_RELEASE);
+	}
 	uint8_t *overflow_entry_at(uint64_t pos)
 	{
 		return (uint8_t *)overflow_word(gpu_maps_recwait::OH_BYTES / 8) +
@@ -247,12 +289,7 @@ class area_view {
 	}
 	void os_max(uint32_t w, uint64_t v)
 	{
-		uint64_t *p = overflow_word(gpu_maps_recwait::OH_STATUS + w);
-		uint64_t o = __atomic_load_n(p, __ATOMIC_RELAXED);
-		while (o < v && !__atomic_compare_exchange_n(p, &o, v, false,
-							     __ATOMIC_RELAXED,
-							     __ATOMIC_RELAXED)) {
-		}
+		raise_to(overflow_word(gpu_maps_recwait::OH_STATUS + w), v);
 	}
 	// Formats the overflow header (the area's creator, once).
 	void format_overflow(uint64_t round_bytes, uint64_t wait_ns);
