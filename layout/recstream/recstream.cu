@@ -68,6 +68,22 @@ static __device__ __forceinline__ void count_row(u64 g, u32 row)
 #endif
 }
 
+// W2: the add on the word at wa that selects the buffer and reserves a slot,
+// with acquire (FAULT 1, the tests' control: a relaxed load and a later
+// relaxed store, so reservations are lost and slots handed out twice).
+// Returns the word's old value: the slot is the caller's unless it is closed
+// or its count is at or past the cap. Shared with device/gpu_maps.cuh.
+static __device__ __forceinline__ u64 reserve(u64 wa)
+{
+#if BPFTIME_RECSTREAM_FAULT == 1
+	const u64 o = ld_relaxed(wa);
+	st_relaxed(wa, o + W_ADD);
+	return o;
+#else
+	return atom_add_acquire(wa, W_ADD);
+#endif
+}
+
 // C linkage inside the namespace: no using-directive at file scope, so a host
 // that includes this file (device/gpu_maps.cuh) gets none of these names
 extern "C" __device__ __noinline__ u64 __bpftime_recstream_emit(u64 base,
@@ -94,12 +110,7 @@ extern "C" __device__ __noinline__ u64 __bpftime_recstream_emit(u64 base,
 	}
 #endif
 	// W2: select the buffer and reserve the slot
-#if BPFTIME_RECSTREAM_FAULT == 1
-	const u64 o = ld_relaxed(wa);
-	st_relaxed(wa, o + W_ADD);
-#else
-	const u64 o = atom_add_acquire(wa, W_ADD);
-#endif
+	const u64 o = reserve(wa);
 	if (is_closed(o))
 		return (u64)RET_EAGAIN;
 	const u64 i = count_of(o);

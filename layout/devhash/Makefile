@@ -14,7 +14,7 @@ CLANG ?= clang++-16
 ARCH ?= sm_70
 DEVICE_ONLY_FLAGS ?= -x cuda --cuda-device-only -nocudainc -nocudalib
 CFLAGS = $(DEVICE_ONLY_FLAGS) --cuda-gpu-arch=$(ARCH) -O2 -S -Wno-unknown-cuda-version
-DEPS = devhash.cu ../gpu_devhash_layout.h Makefile
+DEPS = devhash.cu ../gpu_devhash_layout.h ../ptx_forms.cuh Makefile
 TEST = -DBPFTIME_DEVHASH_TEST
 # name:flags, the flags joined with +
 VARIANTS = TEST:$(TEST) FAULT1:$(TEST)+-DBPFTIME_DEVHASH_FAULT=1 \

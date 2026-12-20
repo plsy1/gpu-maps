@@ -12,7 +12,7 @@ CLANG ?= clang++-16
 ARCH ?= sm_70
 DEVICE_ONLY_FLAGS ?= -x cuda --cuda-device-only -nocudainc -nocudalib
 CFLAGS = $(DEVICE_ONLY_FLAGS) --cuda-gpu-arch=$(ARCH) -O2 -S -Wno-unknown-cuda-version
-DEPS = recwait.cu ../gpu_recwait_layout.h Makefile
+DEPS = recwait.cu ../gpu_recwait_layout.h ../ptx_forms.cuh Makefile
 
 .PHONY: all clean
 all: ../recwait_ptx.h

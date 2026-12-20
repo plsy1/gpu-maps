@@ -26,10 +26,8 @@ __device__ __forceinline__ uint64_t sum_slot(uint64_t base, uint64_t value_size,
 {
 	if (key >= max_entries)
 		return 0;
-	uint32_t smid, lane;
-	asm volatile("mov.u32 %0, %%smid;" : "=r"(smid));
-	asm volatile("mov.u32 %0, %%laneid;" : "=r"(lane));
-	const uint32_t shard = ((smid & (uint32_t)((shards >> 5) - 1)) << 5) | lane;
+	const uint32_t sm = gpu_maps_ptx::smid(), lane = gpu_maps_ptx::laneid();
+	const uint32_t shard = ((sm & (uint32_t)((shards >> 5) - 1)) << 5) | lane;
 	if (max_entries * shards <= (1ull << 32))
 		return base + (uint64_t)(key * (uint32_t)shards + shard) * value_size;
 	return base + ((uint64_t)key * shards + shard) * value_size;
@@ -61,119 +59,125 @@ __device__ __forceinline__ void slot_add(uint64_t slot, uint64_t v)
 	asm volatile("red.global.add.u64 [%0], %1;" ::"l"(g), "l"(v) : "memory");
 }
 
+// One count on a refusal row of the stream at g, on the SM group's word: the
+// address of recstream.cu's count_row, in the form whose machine code the
+// NVBit measurements were taken with.
+__device__ __forceinline__ void count_refusal(uint64_t g, uint32_t row)
+{
+	using namespace bpftime_recstream;
+	recstream_impl::red_add(g + counter_offset(row, 0) +
+					(uint64_t)(gpu_maps_ptx::smid() & (CTR_SM_GROUPS - 1)) *
+						CTR_LANES * 8,
+				1);
+}
+
 // The emit's W2-W4 inline: the same protocol as __bpftime_recstream_emit after
 // its W1 (the caller's hint is the only W1): W2 the acquire add that reserves
 // the slot (closed, or the index at or past CAP: counted by the word itself),
-// W3 the record's words stored weak into the slot, W4 the release store of the
-// commit. Under a host's register cap (NVBit's 24) the call of the emit and the
-// record copied through local memory cost about 47 local-memory operations
-// against 16 inline, and the inline form matched NVBit's channel; PTX hosts
-// keep the call (inlining it there gained nothing).
-__device__ __forceinline__ int64_t emit_inline(uint64_t g, uint64_t geom,
-						const void *rec)
+// W3 the record's words stored weak into the slot (store(slot), the words
+// after the commit word), W4 the release store of the commit. Under a host's
+// register cap (NVBit's 24) the call of the emit and the record copied
+// through local memory cost about 47 local-memory operations against 16
+// inline, and the inline form matched NVBit's channel; PTX hosts keep the
+// call (inlining it there gained nothing). store(slot) returns the words it
+// stored. 0 written; -28 no room; -11 closed.
+template <class Store>
+__device__ __forceinline__ int64_t emit_reserved(uint64_t g, uint64_t geom, Store store)
 {
 	using namespace bpftime_recstream;
 	using namespace recstream_impl;
 	const uint64_t cap = geom_cap(geom);
-#if BPFTIME_RECSTREAM_FAULT == 1
-	// tests only, as the emit's control 1: W2 as a relaxed load and a later
-	// relaxed store (reservations lost, slots handed out twice)
-	const uint64_t o = ld_relaxed(g + WORD_OFF);
-	st_relaxed(g + WORD_OFF, o + W_ADD);
-#else
-	const uint64_t o = atom_add_acquire(g + WORD_OFF, W_ADD);
-#endif
+	const uint64_t o = reserve(g + WORD_OFF);
 	if (is_closed(o))
 		return RET_EAGAIN;
 	const uint64_t i = count_of(o);
 	if (i >= cap)
 		return RET_ENOSPC;
-	const uint64_t words = geom_rec_words(geom);
 	const uint64_t slot =
 		g + slot_offset(cap, geom_s_words(geom) * 8, (uint32_t)buf_of(o), i);
-	const uint64_t *src = (const uint64_t *)rec;
-	for (uint64_t k = 0; k < words; k++)
-		st_weak(slot + 8 + 8 * k, src[k]);
+	const uint64_t words = store(slot);
 	st_release(slot, make_commit(lap_of(o), words, i));
 	return RET_OK;
 }
 
-// W2-W4 of record_output_words with the words by value: reserve (acquire add), store the
-// words weak from registers, release the commit. Shared by record_output_words and
-// record_output_wait_words.
+// W2-W4 for a record at rec (8-aligned, geom's record words).
+__device__ __forceinline__ int64_t emit_inline(uint64_t g, uint64_t geom,
+						const void *rec)
+{
+	return emit_reserved(g, geom, [&](uint64_t slot) -> uint64_t {
+		const uint64_t words = bpftime_recstream::geom_rec_words(geom);
+		const uint64_t *src = (const uint64_t *)rec;
+		for (uint64_t k = 0; k < words; k++)
+			recstream_impl::st_weak(slot + 8 + 8 * k, src[k]);
+		return words;
+	});
+}
+
+// W2-W4 for a record of N words passed by value: stored weak from registers.
 template <int N>
 __device__ __forceinline__ int64_t emit_words(uint64_t g, uint64_t geom, const uint64_t (&w)[N])
 {
-	using namespace bpftime_recstream;
-	using namespace recstream_impl;
-	const uint64_t cap = geom_cap(geom);
-#if BPFTIME_RECSTREAM_FAULT == 1
-	const uint64_t o = ld_relaxed(g + WORD_OFF);
-	st_relaxed(g + WORD_OFF, o + W_ADD);
-#else
-	const uint64_t o = atom_add_acquire(g + WORD_OFF, W_ADD);
-#endif
-	if (is_closed(o))
-		return RET_EAGAIN;
-	const uint64_t i = count_of(o);
-	if (i >= cap)
-		return RET_ENOSPC;
-	const uint64_t slot =
-		g + slot_offset(cap, geom_s_words(geom) * 8, (uint32_t)buf_of(o), i);
+	return emit_reserved(g, geom, [&](uint64_t slot) -> uint64_t {
 #pragma unroll
-	for (int k = 0; k < N; k++)
-		st_weak(slot + 8 + 8 * k, w[k]);
-	st_release(slot, make_commit(lap_of(o), N, i));
-	return RET_OK;
+		for (int k = 0; k < N; k++)
+			recstream_impl::st_weak(slot + 8 + 8 * k, w[k]);
+		return N;
+	});
+}
+
+// Drop mode: the hint (W1: the stream's word, loaded relaxed; a closed
+// stream, or one whose count is at its cap, is counted on its row, CLOSED or
+// FULL, and refused, -11 or -28), then emit(g) for W2-W4.
+template <class Emit>
+__device__ __forceinline__ int64_t drop_mode_output(uint64_t base, uint64_t geom, Emit emit)
+{
+	using namespace bpftime_recstream;
+	const uint64_t g = recstream_impl::to_global(base);
+	const uint64_t v = recstream_impl::ld_relaxed(g + WORD_OFF);
+	const bool closed = (v & W_CLOSED) != 0;
+	const uint64_t cap = geom_cap(geom);
+	if (closed || (v >> W_COUNT_SHIFT) >= cap) {
+		count_refusal(g, closed ? CTR_CLOSED : CTR_FULL);
+		return closed ? RET_EAGAIN : RET_ENOSPC;
+	}
+	return emit(g);
+}
+
+// One record of the stream (rec: 8-aligned, the record's bytes as geom
+// says). 0 written; -28 no room (counted); -11 the stream is closed
+// (counted).
+__device__ __forceinline__ int64_t record_output(uint64_t base, uint64_t geom,
+						 const void *rec)
+{
+	return drop_mode_output(base, geom,
+				[&](uint64_t g) { return emit_inline(g, geom, rec); });
 }
 
 // record_output with the record as N 64-bit words passed by value (N fixed at
 // compile time, as geom's record words): an nvcc-compiled probe keeps them in
 // registers. A record built in a struct and passed by pointer is read here as
 // 64-bit words, which keeps the struct in local memory (NVBit block_sched:
-// 6.5 against 8.3 t/s). 0 written; -28 no room
-// (counted); -11 the stream is closed (counted).
+// 6.5 against 8.3 t/s). 0 written; -28 no room (counted); -11 the stream is
+// closed (counted).
 template <int N>
 __device__ __forceinline__ int64_t record_output_words(uint64_t base, uint64_t geom,
 							const uint64_t (&w)[N])
 {
-	using namespace bpftime_recstream;
-	using namespace recstream_impl;
-	const uint64_t g = to_global(base);
-	const uint64_t v = ld_relaxed(g + WORD_OFF);
-	const bool closed = (v & W_CLOSED) != 0;
-	const uint64_t cap = geom_cap(geom);
-	if (closed || (v >> W_COUNT_SHIFT) >= cap) {
-		uint32_t smid;
-		asm volatile("mov.u32 %0, %%smid;" : "=r"(smid));
-		red_add(g + counter_offset(closed ? CTR_CLOSED : CTR_FULL, 0) +
-				(uint64_t)(smid & (CTR_SM_GROUPS - 1)) * CTR_LANES * 8,
-			1);
-		return closed ? RET_EAGAIN : RET_ENOSPC;
-	}
-	return emit_words(g, geom, w);
+	return drop_mode_output(base, geom,
+				[&](uint64_t g) { return emit_words(g, geom, w); });
 }
 
-// One record of the stream (rec: 8-aligned, the record's bytes as geom
-// says). 0 written; -28 no room (counted); -11 the stream is closed
-// (counted). The closed/full check is inline, as record_output's.
-__device__ __forceinline__ int64_t record_output(uint64_t base, uint64_t geom,
-						 const void *rec)
+// The hint in wait mode, for a closed stream (the word v has W_CLOSED): one
+// count on CLOSED; the caller refuses (-11).
+__device__ __forceinline__ bool closed_at_hint(uint64_t g, uint64_t v)
 {
 	using namespace bpftime_recstream;
-	const uint64_t g = recstream_impl::to_global(base);
-	const uint64_t w = recstream_impl::ld_relaxed(g + WORD_OFF);
-	const bool closed = (w & W_CLOSED) != 0;
-	if (closed || (w >> W_COUNT_SHIFT) >= geom_cap(geom)) {
-		uint32_t smid;
-		asm volatile("mov.u32 %0, %%smid;" : "=r"(smid));
-		recstream_impl::red_add(g + counter_offset(closed ? CTR_CLOSED : CTR_FULL, 0) +
-						(uint64_t)(smid & (CTR_SM_GROUPS - 1)) * CTR_LANES * 8,
-					1);
-		return closed ? RET_EAGAIN : RET_ENOSPC;
-	}
-	return emit_inline(g, geom, rec);
+	if ((v & W_CLOSED) == 0)
+		return false;
+	count_refusal(g, CTR_CLOSED);
+	return true;
 }
+
 // record_output on a stream in wait-when-full mode (ctl from
 // gpu_maps_c_stream_open_wait): a record the stream has no room for goes to
 // the overflow channel, which waits while the host falls behind instead of
@@ -186,21 +190,15 @@ __device__ __forceinline__ int64_t record_output_wait(uint64_t base, uint64_t ge
 	const uint64_t g = recstream_impl::to_global(base);
 	const uint64_t w = recstream_impl::ld_relaxed(g + WORD_OFF);
 	const uint64_t words = geom_rec_words(geom);
-	if ((w & W_CLOSED) != 0) {
-		uint32_t smid;
-		asm volatile("mov.u32 %0, %%smid;" : "=r"(smid));
-		recstream_impl::red_add(g + counter_offset(CTR_CLOSED, 0) +
-						(uint64_t)(smid & (CTR_SM_GROUPS - 1)) * CTR_LANES * 8,
-					1);
+	if (closed_at_hint(g, w))
 		return RET_EAGAIN;
-	}
 	if ((w >> W_COUNT_SHIFT) >= geom_cap(geom))
 		return (int64_t)recwait_impl::__gpu_maps_recwait_put(ctl, words, (uint64_t)rec,
-						       gpu_maps_recwait::FROM_HINT);
+								     gpu_maps_recwait::FROM_HINT);
 	const int64_t r = emit_inline(g, geom, rec);
 	if (r == RET_ENOSPC)
 		return (int64_t)recwait_impl::__gpu_maps_recwait_put(ctl, words, (uint64_t)rec,
-						       gpu_maps_recwait::FROM_EMIT);
+								     gpu_maps_recwait::FROM_EMIT);
 	return r;
 }
 
@@ -235,14 +233,8 @@ __device__ __forceinline__ int64_t record_output_wait_words(uint64_t base, uint6
 	using namespace bpftime_recstream;
 	const uint64_t g = recstream_impl::to_global(base);
 	const uint64_t v = recstream_impl::ld_relaxed(g + WORD_OFF);
-	if ((v & W_CLOSED) != 0) {
-		uint32_t smid;
-		asm volatile("mov.u32 %0, %%smid;" : "=r"(smid));
-		recstream_impl::red_add(g + counter_offset(CTR_CLOSED, 0) +
-						(uint64_t)(smid & (CTR_SM_GROUPS - 1)) * CTR_LANES * 8,
-					1);
+	if (closed_at_hint(g, v))
 		return RET_EAGAIN;
-	}
 	uint64_t from = gpu_maps_recwait::FROM_HINT;
 	if ((v >> W_COUNT_SHIFT) < geom_cap(geom)) {
 		const int64_t r = emit_words(g, geom, w);

@@ -19,7 +19,7 @@ CLANG ?= clang++-16
 ARCH ?= sm_70
 DEVICE_ONLY_FLAGS ?= -x cuda --cuda-device-only -nocudainc -nocudalib
 CFLAGS = $(DEVICE_ONLY_FLAGS) --cuda-gpu-arch=$(ARCH) -O2 -S -Wno-unknown-cuda-version
-DEPS = recstream.cu ../gpu_recstream_layout.h Makefile
+DEPS = recstream.cu ../gpu_recstream_layout.h ../ptx_forms.cuh Makefile
 # name:flags, the flags joined with +
 VARIANTS = BASE: FAULT1:-DBPFTIME_RECSTREAM_FAULT=1 \
 	FAULT2:-DBPFTIME_RECSTREAM_FAULT=2 FAULT3:-DBPFTIME_RECSTREAM_FAULT=3 \
