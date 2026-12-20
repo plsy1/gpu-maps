@@ -323,7 +323,14 @@ board, so each host adds it at its own hook.
   bound, and every record is still delivered or counted). A broken build whose crossing writer
   never rings must be caught.
 - **The nvcc forms** (`test/device_forms/check.py`) give every thread the same slot as the
-  emitters' PTX.
+  emitters' PTX; `test/no_leak` checks that `device/gpu_maps.cuh` adds no name to a host's
+  global namespace (the device sources keep their symbols, the C-linkage ones included, inside
+  their own namespaces).
+- **The emitters' text** (`test/emit_golden/run.sh`) is compared with a golden copy over every
+  branch, so a change meant to keep the PTX can be checked to keep it.
+- **The PTX headers reproduce.** `make -B` in `layout/devhash`, `layout/recstream` and
+  `layout/recwait` with clang 16 regenerates the checked-in headers byte for byte; a change to a
+  device source that is meant to keep the PTX is checked that way.
 - **Counts in the measurements.** Every run behind the README's numbers checked that delivered
   records plus counted refusals equal the attempts, and that the tool's output matched its own
   storage's.

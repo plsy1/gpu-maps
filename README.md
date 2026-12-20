@@ -38,7 +38,7 @@ emitters' text is unchanged.
 
 | Directory | Contents |
 |---|---|
-| `layout/` | device layouts, device sources and their PTX as headers |
+| `layout/` | device layouts, device sources (sharing `ptx_forms.cuh`, one wrapper per PTX instruction form) and their PTX as headers |
 | `emit/` | the emitters: one map operation in, PTX text out |
 | `device/` | `gpu_maps.cuh`: the same operations for probes compiled by nvcc |
 | `host/` | `gpu_maps_host.h`: the interface a host implements |
@@ -111,6 +111,9 @@ environment-variable names carry a `bpftime` prefix.
   which must be caught.
 - `test/device_forms/check.py`: the nvcc forms give every thread the same slot as the emitters'
   PTX.
+- `test/emit_golden/run.sh`: every emitter's text over its branches, against a golden copy.
+- `test/no_leak/run.sh`: a host that has its own globals named like the layer's internals (`u64`,
+  `smid`, `MAGIC`, ...) still compiles with `device/gpu_maps.cuh`.
 
 ## Measured
 
